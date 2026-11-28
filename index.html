@@ -157,6 +157,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <option value="Thetford">Тетфорд</option>
 <option value="Fort Sterling">Форт Стерлинг</option>
 <option value="Caerleon">Кэирлеон</option>
+<option value="Black Market">Чёрный рынок</option>
 </select>
 <select id="serverSel">
 <option value="east">Сервер: Европа</option>
@@ -167,7 +168,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 
 <table id="invTable"><thead id="invHead"></thead><tbody id="invBody"></tbody><tfoot id="invFoot"></tfoot></table>
 <div class="empty" id="invEmpty" style="display:none">Склад пуст. Найдите предметы через поиск выше.</div>
-<p class="hint">Наведите на «Продажа» или «Покупка» в строке предмета — появится список цен по городам: цена по ордеру / средняя за неделю (сред.), самая выгодная подсвечена зелёным. Под городом — среднесуточный объём продаж за последнюю неделю (до 100/день — тёплым цветом, рынок жидкий). В колонке «Моя цена» при добавлении предмета автоматически подставляется средняя цена за неделю из выбранного города (выбор над таблицей); цену всегда можно изменить вручную — останется ваша. Кнопка «Загрузить цены» во вкладке «Крафт» обновляет все «Мои цены» на складе по выбранному городу. Данные сохраняются автоматически.</p>
+<p class="hint">Наведите на «Продажа» или «Покупка» в строке предмета — появится список цен по городам: цена по ордеру / средняя за неделю (сред.), самая выгодная подсвечена зелёным. Под городом — среднесуточный объём продаж за последнюю неделю (до 100/день — тёплым цветом, рынок жидкий). В колонке «Моя цена» при добавлении предмета автоматически подставляется средняя цена за неделю из выбранного города (выбор над таблицей); цену всегда можно изменить вручную — останется ваша. Данные сохраняются автоматически.</p>
 </div>
 
 <div id="tabCraft">
@@ -200,7 +201,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <tbody id="craftBody"></tbody>
 <tfoot id="craftFoot"></tfoot>
 </table>
-<p class="hint">Рецепты — стандартные значения из игры. Переработка материалов: цепочка начинается с готового материала T3, дальше — сырьё каждого тира (тип минус 3). Зачарованный материал требует зачарованное сырьё того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. При крафте 1 штуки в колонке «Нужно» показывается полный рецептурный расход, а возврат учитывается только в себестоимости (строка «в цене»); с 2 штук возврат учитывается и в количестве, и в цене. Потребность на всё количество округляется вверх. Если на складе не хватает — красная «докупить» добавляет недостающее на склад. «Скрафтить» списывает компоненты (только если всего хватает). «Сохранить расчёт» переносит крафт на вкладку «Расчёты». Кнопка «Загрузить цены» обновляет цены рецепта, историю продаж и все «Мои цены» на складе (средняя за неделю по выбранному на складе городу; ручные цены перезаписываются). Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи: для материалов — лучший покупной ордер по городам без Кэирлеона, для остального — Чёрный рынок. Рядом — среднесуточный объём продаж и средняя цена за последнюю неделю по тому же городу. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
+<p class="hint">Рецепты — стандартные значения из игры. Переработка материалов: цепочка начинается с готового материала T3, дальше — сырьё каждого тира (тип минус 3). Зачарованный материал требует зачарованное сырьё того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. При крафте 1 штуки в колонке «Нужно» показывается полный рецептурный расход, а возврат учитывается только в себестоимости (строка «в цене»); с 2 штук возврат учитывается и в количестве, и в цене. Потребность на всё количество округляется вверх. Если на складе не хватает — красная «докупить» добавляет недостающее на склад. «Скрафтить» списывает компоненты (только если всего хватает). «Сохранить расчёт» переносит крафт на вкладку «Расчёты». Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи: для материалов — лучший покупной ордер по городам без Кэирлеона, для остального — Чёрный рынок. Рядом — среднесуточный объём продаж и средняя цена за последнюю неделю по тому же городу. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
 </div>
 
 <div id="tabCalc">
@@ -686,55 +687,6 @@ function autofillPrice(row){
    row.myPrice=Math.round(avg);
    saveInv();renderInv();renderCraft();renderCalcs();
   }
- });
-}
-function fetchCityAvgs(ids,city,cb){
- var start=new Date(Date.now()-7*24*3600*1000);
- var end=new Date();
- function dstr(d){return d.toISOString().slice(0,10);}
- var map={};
- var batches=[];
- for(var i=0;i<ids.length;i+=10)batches.push(ids.slice(i,i+10));
- function done(){cb(map);}
- if(!batches.length){done();return;}
- var chain=Promise.resolve();
- batches.forEach(function(batch){
-  chain=chain.then(function(){
-   var url=historyApi()+batch.map(function(s){return encodeURIComponent(s);}).join(',')+'?time-scale=24&qualities=1&dates='+dstr(start)+':'+dstr(end);
-   return tryFetch(url,15000).then(function(txt){
-    var data=JSON.parse(txt);
-    for(var i=0;i<(data||[]).length;i++){
-     var r=data[i];
-     if(r.location!==city)continue;
-     var arr=(r.data||[]).slice(-7);
-     var wsum=0,wc=0;
-     for(var j=0;j<arr.length;j++){
-      var cnt=arr[j].item_count||0;
-      var av=arr[j].avg_price||0;
-      if(av>0&&cnt>0){wsum+=av*cnt;wc+=cnt;}
-     }
-     if(wc>0)map[r.item_id]=wsum/wc;
-    }
-   }).catch(function(){});
-  });
- });
- chain.then(done);
-}
-function refreshInvPrices(cb){
- if(!invCity){
-  alert('Сначала выберите город над таблицей склада — по нему обновятся «Мои цены»');
-  if(cb)cb();
-  return;
- }
- var ids=uniqueIds();
- if(!ids.length){if(cb)cb();return;}
- fetchCityAvgs(ids,invCity,function(map){
-  for(var i=0;i<inv.length;i++){
-   var a=map[inv[i].id];
-   if(a!=null)inv[i].myPrice=Math.round(a);
-  }
-  saveInv();renderInv();renderCraft();renderCalcs();
-  if(cb)cb();
  });
 }
 
@@ -1575,11 +1527,8 @@ function initCraftUI(){
  order.addEventListener('change',function(){craftCfg.order=order.checked;saveCraftCfg();renderCraft();renderCalcs();});
  $('#craftLoadBtn').addEventListener('click',function(){
   var b=$('#craftLoadBtn');b.disabled=true;
-  var pend=3;
-  var fin=function(){pend--;if(pend<=0)b.disabled=false;};
-  fetchCraftPrices(true,function(){renderCraft();fin();});
-  fetchCraftHistory(true,function(){renderCraft();fin();});
-  refreshInvPrices(fin);
+  fetchCraftPrices(true,function(){b.disabled=false;renderCraft();});
+  fetchCraftHistory(true,function(){renderCraft();});
  });
 }
 
