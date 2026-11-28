@@ -83,6 +83,8 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 .crsvolthin{color:#a06a3a}
 .buylink{color:var(--red);cursor:pointer;text-decoration:underline;font-size:11px;font-weight:600}
 .buylink:hover{color:#ff7b7b}
+.cbtn{background:var(--green);color:#141821;border:0;border-radius:8px;padding:8px 20px;font-weight:600;cursor:pointer;font-size:13px;margin-top:8px}
+.cbtn:hover{filter:brightness(1.1)}
 .craftset{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:13px;color:var(--muted)}
 .craftset label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .craftset input[type=number]{width:100px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px;font-size:13px}
@@ -164,7 +166,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <tbody id="craftBody"></tbody>
 <tfoot id="craftFoot"></tfoot>
 </table>
-<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. Потребность считается на всё количество с учётом возврата ресурсов и округляется вверх. Если на складе не хватает — рядом появится красная «докупить»: клик добавляет недостающее количество на склад автоматически. Цены компонентов: минимальная цена продажи по городам; свою можно вписать в любое поле вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи по умолчанию — покупной ордер Чёрного рынка; рядом — среднесуточный объём продаж и средняя цена за последнюю неделю. Если цены нет — впишите свою. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
+<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. Потребность считается на всё количество с учётом возврата ресурсов и округляется вверх. Если на складе не хватает — рядом появится красная «докупить»: клик добавляет недостающее количество на склад. Кнопка «Скрафтить» списывает компоненты со склада (только если всего хватает) и удаляет обнулённые строки. Цены компонентов: минимальная цена продажи по городам; свою можно вписать в любое поле вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи по умолчанию — покупной ордер Чёрного рынка; рядом — среднесуточный объём продаж и средняя цена за последнюю неделю. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
 </div>
 
 <div id="pricetip"></div>
@@ -337,6 +339,9 @@ function invQtyOf(id){
  var s=0;
  for(var i=0;i<inv.length;i++)if(inv[i].id===id)s+=(inv[i].qty||0);
  return s;
+}
+function needOf(c,qty,rr){
+ return Math.ceil(c.qty*qty*(c.base.indexOf('_ARTEFACT_')>=0?1:(1-rr))-0.000001);
 }
 
 function setStatus(mode,extra){
@@ -575,6 +580,16 @@ function addToInvById(id,base,add){
   inv.push({id:id,base:b,cat:cat||'mat',tier:tierOf(b),ench:ench,qty:add,myPrice:null,name:nameFor(b,ench)});
  }
  saveInv();renderInv();
+}
+function subFromInvById(id,amount){
+ var rem=amount;
+ for(var j=inv.length-1;j>=0&&rem>0;j--){
+  if(inv[j].id===id){
+   var take=Math.min(inv[j].qty,rem);
+   inv[j].qty-=take;rem-=take;
+   if(inv[j].qty<=0)inv.splice(j,1);
+  }
+ }
 }
 
 function fmtAge(dstr){
@@ -948,8 +963,7 @@ function renderCraft(){
  var totalShort=0;
  for(var i=0;i<rec.length;i++){(function(c){
   var cid=buildEnchId(c.base,c.ench);
-  var eff=c.qty*qty*(c.base.indexOf('_ARTEFACT_')>=0?1:(1-rr));
-  var need=Math.ceil(eff-0.000001);
+  var need=needOf(c,qty,rr);
   var have=invQtyOf(cid);
   var short=need>have?need-have:0;
   if(short>0)totalShort+=short;
@@ -1009,10 +1023,12 @@ function renderCraft(){
 
  var unit=qty?total/qty:0;
  var costU=unit+feeU;
+ var canCraft=totalShort===0;
  var html='<div class="crstitle">'+prodName+' × '+fmtNum(qty)+(allPriced?'':' (не все цены известны)')+'</div>';
  html+='<div class="crsrow">Себестоимость 1 шт (ресурсы): <b>'+fmtNum(unit)+'</b></div>';
  if(feeU>0)html+='<div class="crsrow">Плата за крафт на 1 шт: <b>'+fmtNum(feeU)+'</b></div>';
  html+='<div class="crsrow">Полная себестоимость 1 шт: <b>'+fmtNum(costU)+'</b></div>';
+ html+='<div class="crsrow"><button id="craftBtn" class="cbtn">Скрафтить</button>'+(canCraft?'':' <span class="crsn">не хватает компонентов</span>')+'</div>';
  var pf=craftPrices[pid];
  var bmBuy=pf&&pf.bmBuy>0?pf.bmBuy:0;
  var salePrice=saleOver[pid]!=null&&!isNaN(parseFloat(saleOver[pid]))?parseFloat(saleOver[pid]):null;
@@ -1044,6 +1060,15 @@ function renderCraft(){
   if(isNaN(v)||v<0)delete saleOver[pid];
   else saleOver[pid]=v;
   saveSaleOver();renderCraft();
+ };
+ var cbtn=document.getElementById('craftBtn');
+ if(cbtn)cbtn.onclick=function(){
+  if(!canCraft){alert('На складе не хватает компонентов. Докупите — красные ссылки «докупить» в таблице выше.');return;}
+  for(var i=0;i<rec.length;i++){
+   var cid=buildEnchId(rec[i].base,rec[i].ench);
+   subFromInvById(cid,needOf(rec[i],qty,rr));
+  }
+  saveInv();renderInv();renderCraft();
  };
 }
 function initCraftUI(){
