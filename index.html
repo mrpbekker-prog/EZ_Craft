@@ -850,7 +850,8 @@ function renderCraft(){
  var total=0,anyPrice=false,allPriced=true;
  for(var i=0;i<rec.length;i++){(function(c){
   var cid=buildEnchId(c.base,c.ench);
-  var eff=c.qty*qty*(1-rr);
+ var eff=c.qty*qty*(c.base.indexOf('_ARTEFACT_')>=0?1:(1-rr));
+
   var pr=craftPriceFor(cid,c.base,c.ench);
   var tr=document.createElement('tr');
   var td1=document.createElement('td');
