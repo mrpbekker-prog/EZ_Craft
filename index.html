@@ -116,7 +116,6 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <button data-f="all" class="active">Все</button>
 <button data-f="res">Сырые ресурсы</button>
 <button data-f="mat">Материалы</button>
-<button data-f="gear">Снаряжение</button>
 <button data-f="artefact">Артефакты</button>
 <button class="mini" id="refreshBtn">Обновить цены</button>
 <select id="serverSel">
@@ -411,6 +410,7 @@ function search(q){
  var res=[];
  for(var i=0;i<catalog.length;i++){
   var it=catalog[i];
+  if(it.cat==='gear')continue;
   if(state.filter!=='all'&&it.cat!==state.filter)continue;
   var ru=(it.ru||'').toLowerCase(), en=(it.en||'').toLowerCase();
   if(!q||ru.indexOf(q)>=0||en.indexOf(q)>=0||it.id.toLowerCase().indexOf(q)>=0)res.push(it);
@@ -1035,7 +1035,6 @@ var deferredPrompt=null;
 window.addEventListener('beforeinstallprompt',function(e){
  e.preventDefault();deferredPrompt=e;$('#installBtn').style.display='inline-block';
 });
-
 $('#installBtn').addEventListener('click',function(){
  if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;$('#installBtn').style.display='none';}
 });
