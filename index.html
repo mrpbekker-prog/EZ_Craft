@@ -191,7 +191,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <tbody id="craftBody"></tbody>
 <tfoot id="craftFoot"></tfoot>
 </table>
-<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. Потребность считается на всё количество с учётом возврата ресурсов и округляется вверх. Если на складе не хватает — рядом появится красная «докупить»: клик добавляет недостающее количество на склад. Кнопка «Скрафтить» списывает компоненты со склада (только если всего хватает) и удаляет обнулённые строки. Кнопка «Сохранить расчёт» переносит текущий крафт на вкладку «Расчёты». Цены компонентов: минимальная цена продажи по городам; свою можно вписать в любое поле вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи по умолчанию — покупной ордер Чёрного рынка; рядом — среднесуточный объём продаж и средняя цена за последнюю неделю. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
+<p class="hint">Рецепты — стандартные значения из игры. Переработка материалов: цепочка начинается с готового материала T3, дальше — сырьё каждого тира (тип минус 3). Зачарованный материал требует зачарованное сырьё того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. При крафте 1 штуки в колонке «Нужно» показывается полный рецептурный расход, а возврат учитывается только в себестоимости (строка «в цене»); с 2 штук возврат учитывается и в количестве, и в цене. Потребность на всё количество округляется вверх. Если на складе не хватает — красная «докупить» добавляет недостающее на склад. «Скрафтить» списывает компоненты (только если всего хватает). «Сохранить расчёт» переносит крафт на вкладку «Расчёты». Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную, компонент со склада с «Моей ценой» берётся оттуда. Цена продажи: для материалов — лучший покупной ордер по городам без Кэирлеона, для остального — Чёрный рынок. Рядом — среднесуточный объём продаж и средняя цена за последнюю неделю по тому же городу. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
 </div>
 
 <div id="tabCalc">
@@ -384,6 +384,17 @@ function invQtyOf(id){
 }
 function needOf(c,qty,rr){
  return Math.ceil(c.qty*qty*(c.base.indexOf('_ARTEFACT_')>=0?1:(1-rr))-0.000001);
+}
+function isMatId(base){
+ var m=base.match(/^T[4-8]_(.+)$/);
+ return !!(m&&MAT_SET[m[1]]);
+}
+function dispNeedOf(c,qty,rr){
+ if(qty>1)return needOf(c,qty,rr);
+ return c.qty;
+}
+function costNeedOf(c,qty,rr){
+ return c.qty*qty*(c.base.indexOf('_ARTEFACT_')>=0?1:(1-rr));
 }
 
 function setStatus(mode,extra){
@@ -791,14 +802,25 @@ function fetchCraftHistory(force,cb){
   craftHistLoading=false;runCraftHistCbs();
  });
 }
-function craftVolHtml(pid){
+function bestSaleFor(pid,base){
+ var pf=craftPrices[pid]||craftPrices[stripEnch(pid)];
+ if(isMatId(base)){
+  if(pf&&pf.buyNc>0)return {p:pf.buyNc,city:pf.buyNcCity};
+  if(pf&&pf.buy>0)return {p:pf.buy,city:pf.buyCity};
+  if(pf&&pf.bmBuy>0)return {p:pf.bmBuy,city:'Black Market'};
+  return null;
+ }
+ if(pf&&pf.bmBuy>0)return {p:pf.bmBuy,city:'Black Market'};
+ if(pf&&pf.buy>0)return {p:pf.buy,city:pf.buyCity};
+ return null;
+}
+function craftVolHtml(pid,base){
  var hist=craftHist[pid]||craftHist[stripEnch(pid)]||{};
  var isBase=!craftHist[pid]&&!!craftHist[stripEnch(pid)];
- var pf=craftPrices[pid];
+ var bs=bestSaleFor(pid,base);
  var volTxt='',volCls='crsvol';
- var city='';
- if(pf&&pf.bmBuy>0){city='Black Market';}
- else if(saleOver[pid]!=null&&!isNaN(parseFloat(saleOver[pid]))){
+ var city=bs?bs.city:'';
+ if(!city&&saleOver[pid]!=null&&!isNaN(parseFloat(saleOver[pid]))){
   var mv=0,mc='';
   for(var c in hist){if(hist[c].vol>mv){mv=hist[c].vol;mc=c;}}
   city=mc;
@@ -812,9 +834,11 @@ function craftVolHtml(pid){
  if(isBase&&volTxt)volTxt+=' (данные по обычной версии)';
  return volTxt?'<span class="'+volCls+'">'+volTxt+'</span>':'';
 }
-function craftBmAvg(pid){
+function craftSaleAvg(pid,base){
  var hist=craftHist[pid]||craftHist[stripEnch(pid)]||{};
- return hist['Black Market']&&hist['Black Market'].avg>0?hist['Black Market'].avg:0;
+ var bs=bestSaleFor(pid,base);
+ var city=bs?bs.city:'Black Market';
+ return hist[city]&&hist[city].avg>0?hist[city].avg:0;
 }
 
 function hideTip(){$('#pricetip').style.display='none';state.tip.id=null;}
@@ -886,8 +910,8 @@ function placeTip(x,y){
 function refineChain(mat,tier,ench){
  var raw=RAW_BY_MAT[mat];
  var list=[{base:'T3_'+mat,ench:0,qty:1}];
- for(var t=3;t<=tier;t++){
-  list.push({base:'T'+t+'_'+raw,ench:(t>=4?ench:0),qty:(t===3?2:(t-3))});
+ for(var t=4;t<=tier;t++){
+  list.push({base:'T'+t+'_'+raw,ench:ench,qty:(t-3)});
  }
  return list;
 }
@@ -979,10 +1003,11 @@ function buildPriceMap(txt,ids){
   var r=data[i];
   if(!r.item_id||!r.city)continue;
   if(ids&&ids.indexOf(r.item_id)<0)continue;
-  if(!map[r.item_id])map[r.item_id]={sell:0,sellCity:'',buy:0,buyCity:'',bmBuy:0,bmSell:0};
+  if(!map[r.item_id])map[r.item_id]={sell:0,sellCity:'',buy:0,buyCity:'',buyNc:0,buyNcCity:'',bmBuy:0,bmSell:0};
   var s=r.sell_price_min||0,b=r.buy_price_max||0;
   if(s>0&&(map[r.item_id].sell===0||s<map[r.item_id].sell)){map[r.item_id].sell=s;map[r.item_id].sellCity=r.city;}
   if(b>0&&b>map[r.item_id].buy){map[r.item_id].buy=b;map[r.item_id].buyCity=r.city;}
+  if(r.city!=='Caerleon'&&b>0&&(map[r.item_id].buyNc===0||b>map[r.item_id].buyNc)){map[r.item_id].buyNc=b;map[r.item_id].buyNcCity=r.city;}
   if(r.city==='Black Market'){
    if(b>0)map[r.item_id].bmBuy=b;
    if(s>0)map[r.item_id].bmSell=s;
@@ -1040,6 +1065,7 @@ function fetchCalcPrices(force,cb){
      else{
       if(m[k].sell>0&&(calcPrices[k].sell===0||m[k].sell<calcPrices[k].sell)){calcPrices[k].sell=m[k].sell;calcPrices[k].sellCity=m[k].sellCity;}
       if(m[k].buy>calcPrices[k].buy){calcPrices[k].buy=m[k].buy;calcPrices[k].buyCity=m[k].buyCity;}
+      if(m[k].buyNc>calcPrices[k].buyNc){calcPrices[k].buyNc=m[k].buyNc;calcPrices[k].buyNcCity=m[k].buyNcCity;}
       if(m[k].bmBuy>0)calcPrices[k].bmBuy=m[k].bmBuy;
       if(m[k].bmSell>0)calcPrices[k].bmSell=m[k].bmSell;
      }
@@ -1073,9 +1099,11 @@ function renderCraft(){
  var totalShort=0;
  for(var i=0;i<rec.length;i++){(function(c){
   var cid=buildEnchId(c.base,c.ench);
-  var need=needOf(c,qty,rr);
+  var needShow=dispNeedOf(c,qty,rr);
+  var needBuy=needOf(c,qty,rr);
+  var needCost=costNeedOf(c,qty,rr);
   var have=invQtyOf(cid);
-  var short=need>have?need-have:0;
+  var short=needBuy>have?needBuy-have:0;
   if(short>0)totalShort+=short;
   var pr=craftPriceFor(cid,c.base,c.ench);
   var tr=document.createElement('tr');
@@ -1087,7 +1115,12 @@ function renderCraft(){
   if(pr.src){var sc=document.createElement('div');sc.className='mytotal';sc.textContent=pr.src;td1.appendChild(sc);}
   tr.appendChild(td1);
   var td2=document.createElement('td');
-  td2.textContent=fmtNum(need);
+  td2.textContent=fmtNum(needShow);
+  if(qty===1&&rr>0){
+   var cl=document.createElement('div');cl.className='mytotal';
+   cl.textContent='(в цене '+fmtQty(needCost)+')';
+   td2.appendChild(cl);
+  }
   if(have>0||short>0){
    var haveLine=document.createElement('div');haveLine.className='mytotal';
    haveLine.textContent='есть '+fmtNum(have);
@@ -1115,8 +1148,8 @@ function renderCraft(){
   tr.appendChild(td3);
   var td4=document.createElement('td');
   if(pr.p!=null){
-   total+=need*pr.p;anyPrice=true;
-   td4.textContent=fmtNum(need*pr.p);
+   total+=needCost*pr.p;anyPrice=true;
+   td4.textContent=fmtNum(needCost*pr.p);
   }else{
    allPriced=false;
    td4.textContent='—';
@@ -1139,12 +1172,11 @@ function renderCraft(){
  if(feeU>0)html+='<div class="crsrow">Плата за крафт на 1 шт: <b>'+fmtNum(feeU)+'</b></div>';
  html+='<div class="crsrow">Полная себестоимость 1 шт: <b>'+fmtNum(costU)+'</b></div>';
  html+='<div class="crsrow"><button id="craftBtn" class="cbtn">Скрафтить</button>'+(canCraft?'':' <span class="crsn">не хватает компонентов</span>')+'<button id="saveCalcBtn" class="cbtn2">Сохранить расчёт</button></div>';
- var pf=craftPrices[pid];
- var bmBuy=pf&&pf.bmBuy>0?pf.bmBuy:0;
+ var bs=bestSaleFor(pid,sel.base);
  var salePrice=saleOver[pid]!=null&&!isNaN(parseFloat(saleOver[pid]))?parseFloat(saleOver[pid]):null;
- if(salePrice==null&&bmBuy>0)salePrice=bmBuy;
- var bmAvg=craftBmAvg(pid);
- var volHtml=craftVolHtml(pid);
+ if(salePrice==null&&bs)salePrice=bs.p;
+ var bmAvg=craftSaleAvg(pid,sel.base);
+ var volHtml=craftVolHtml(pid,sel.base);
  if((!volHtml||bmAvg===0)&&!craftHistFresh()&&!craftHistLoading){
   fetchCraftHistory(false,function(){renderCraft();});
  }
@@ -1152,13 +1184,13 @@ function renderCraft(){
   var revenue=salePrice*(1-taxRate)*(craftCfg.order?(1-0.025):1);
   var profit=revenue-costU;
   var cls=profit>=0?'crsp':'crsn';
-  var srcTxt=saleOver[pid]!=null?'своя цена':(bmBuy>0?'рынок: Чёрный рынок':'своё значение');
+  var srcTxt=saleOver[pid]!=null?'своя цена':(bs?(bs.city==='Black Market'?'рынок: Чёрный рынок':'рынок: '+cityName(bs.city)+(isMatId(sel.base)?' (лучший ордер без Кэирлеона)':'')):'');
   html+='<div class="crsrow">Цена продажи: <input type="number" id="salePriceInp" min="0" step="0.01" value="'+salePrice+'"> <span class="mytotal">'+srcTxt+'</span>'+(volHtml?' '+volHtml:'')+'</div>';
-  html+='<div class="crsrow">Выручка за 1 шт (Чёрный рынок, налог '+Math.round(taxRate*100)+'%'+(craftCfg.order?', ордер −2,5%':'')+'): <b>'+fmtNum(revenue)+'</b></div>';
+  html+='<div class="crsrow">Выручка за 1 шт (налог '+Math.round(taxRate*100)+'%'+(craftCfg.order?', ордер −2,5%':'')+'): <b>'+fmtNum(revenue)+'</b></div>';
   html+='<div class="crsrow '+cls+'">Прибыль за 1 шт: '+fmtNum(profit)+'</div>';
   html+='<div class="crsrow '+cls+'">Общая прибыль за '+fmtNum(qty)+' шт: '+fmtNum(profit*qty)+'</div>';
  }else{
-  var hint='на Чёрном рынке цен нет — введите свою';
+  var hint='цен на рынке нет — введите свою';
   if(bmAvg>0)hint+=' (ср. цена за нед.: '+fmtNum(bmAvg)+')';
   html+='<div class="crsrow">Цена продажи: <input type="number" id="salePriceInp" min="0" step="0.01" placeholder="введите цену"> <span class="mytotal">'+hint+'</span>'+(volHtml?' '+volHtml:'')+'</div>';
   html+='<div class="crsrow">Выручка: цена не задана</div>';
@@ -1210,7 +1242,7 @@ function calcUnitCost(c,rec){
  for(var i=0;i<rec.length;i++){
   var comp=rec[i];
   var cid=buildEnchId(comp.base,comp.ench);
-  var need=needOf(comp,qty,c.rr);
+  var need=costNeedOf(comp,qty,c.rr);
   var pr=craftPriceFor(cid,comp.base,comp.ench);
   if(pr.p!=null){total+=need*pr.p;anyPrice=true;}
  }
@@ -1338,9 +1370,11 @@ function buildCalcDetail(c,rec,pp){
  var total=0,anyPrice=false;
  for(var i=0;i<rec.length;i++){(function(comp){
   var cid=buildEnchId(comp.base,comp.ench);
-  var need=needOf(comp,c.qty,c.rr);
+  var needShow=dispNeedOf(comp,c.qty,c.rr);
+  var needBuy=needOf(comp,c.qty,c.rr);
+  var needCost=costNeedOf(comp,c.qty,c.rr);
   var have=invQtyOf(cid);
-  var short=need>have?need-have:0;
+  var short=needBuy>have?needBuy-have:0;
   var pr=craftPriceFor(cid,comp.base,comp.ench);
   var tr=document.createElement('tr');
   var td1=document.createElement('td');
@@ -1351,7 +1385,12 @@ function buildCalcDetail(c,rec,pp){
   if(pr.src){var sc=document.createElement('div');sc.className='mytotal';sc.textContent=pr.src;td1.appendChild(sc);}
   tr.appendChild(td1);
   var td2=document.createElement('td');
-  td2.textContent=fmtNum(need)+(have>0?' · есть '+fmtNum(have):'')+(short>0?' · не хватает '+fmtNum(short):'');
+  td2.textContent=fmtNum(needShow)+(have>0?' · есть '+fmtNum(have):'')+(short>0?' · не хватает '+fmtNum(short):'');
+  if(c.qty===1&&c.rr>0){
+   var cl=document.createElement('div');cl.className='mytotal';
+   cl.textContent='(в цене '+fmtQty(needCost)+')';
+   td2.appendChild(cl);
+  }
   if(short>0){
    var bl=document.createElement('span');bl.className='buylink';bl.textContent='докупить';
    bl.onclick=function(ev){ev.stopPropagation();addToInvById(cid,comp.base,short);};
@@ -1371,7 +1410,7 @@ function buildCalcDetail(c,rec,pp){
   td3.appendChild(inp);
   tr.appendChild(td3);
   var td4=document.createElement('td');
-  if(pr.p!=null){total+=need*pr.p;anyPrice=true;td4.textContent=fmtNum(need*pr.p);}
+  if(pr.p!=null){total+=needCost*pr.p;anyPrice=true;td4.textContent=fmtNum(needCost*pr.p);}
   else td4.textContent='—';
   tr.appendChild(td4);
   tbody.appendChild(tr);
