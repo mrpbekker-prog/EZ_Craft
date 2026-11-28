@@ -63,6 +63,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 .ptage{color:var(--muted);font-size:10px;margin-left:6px}
 .ptstale{color:#a06a3a}
 .ptavg{color:var(--muted);font-size:10px;margin-left:4px}
+.ptavg2{display:block;color:var(--muted);font-size:10px;margin-top:1px}
 .ptvol{color:var(--muted);font-size:10px;margin-top:1px}
 .ptvolthin{color:#a06a3a}
 .ptnone{color:var(--muted);font-size:12px}
@@ -111,7 +112,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 
 <table id="invTable"><thead id="invHead"></thead><tbody id="invBody"></tbody><tfoot id="invFoot"></tfoot></table>
 <div class="empty" id="invEmpty" style="display:none">Склад пуст. Найдите предметы через поиск выше.</div>
-<p class="hint">Наведите на «Продажа» или «Покупка» в строке предмета — появится список цен по городам, самая выгодная подсвечена зелёным. Под городом показан среднесуточный объём продаж; при маленьком объёме (до 100/день) он подсвечен тёплым цветом. Если ордер старше 12 часов, основной считается средняя цена. Фактическую стоимость вписывайте в колонку «Моя цена». Данные сохраняются автоматически.</p>
+<p class="hint">Наведите на «Продажа» или «Покупка» в строке предмета — появится список цен по городам, самая выгодная подсвечена зелёным. Под ценой показана средняя цена за период и среднесуточный объём продаж (при объёме до 100/день — тёплым цветом). Фактическую стоимость вписывайте в колонку «Моя цена». Данные сохраняются автоматически.</p>
 </div>
 
 <div id="tabCraft" class="placeholder">Крафт (в разработке). Пока добавляйте предметы на вкладке «Склад».</div>
@@ -406,18 +407,20 @@ function fetchPrices(force,cb){
   var map={};
   for(var i=0;i<(data||[]).length;i++){
    var r=data[i];
-   if(!r.item_id)continue;
-   if(!map[r.item_id])map[r.item_id]=[];
-   map[r.item_id].push({
-    city:r.city,
-    sell:r.sell_price_min||0,
-    buy:r.buy_price_max||0,
-    sellDate:r.sell_price_min_date||null,
-    buyDate:r.buy_price_max_date||null,
-    avg:r.avg_price||0
-   });
+   if(!r.item_id||!r.city)continue;
+   var q=(r.quality!=null&&r.quality!==undefined)?Number(r.quality):0;
+   if(!map[r.item_id])map[r.item_id]={};
+   var cm=map[r.item_id];
+   if(!cm[r.city]||q===0){
+    cm[r.city]={city:r.city,sell:r.sell_price_min||0,buy:r.buy_price_max||0,sellDate:r.sell_price_min_date||null,buyDate:r.buy_price_max_date||null,avg:r.avg_price||0};
+   }
   }
-  state.prices=map;state.pricesTs=Date.now();
+  var out={};
+  for(var id in map){
+   out[id]=[];
+   for(var c in map[id])out[id].push(map[id][c]);
+  }
+  state.prices=out;state.pricesTs=Date.now();
  }).catch(function(){state.pricesTs=Date.now();}).then(function(){
   state.pricesLoading=false;runPriceCbs();
  });
@@ -483,8 +486,11 @@ function showTip(id,kind,x,y){
   else if(p.avg>0){main=p.avg;label='средняя';}
   else if(order>0){main=order;label='старый ордер';}
   else{main=null;label='';}
-  if(main==null||main<=0)continue;
-  list.push({city:p.city,main:main,label:label,order:order,dt:dt,stale:stale});
+  if(main==null||main<=0){
+   if(p.avg>0){main=p.avg;label='средняя';}
+   else continue;
+  }
+  list.push({city:p.city,main:main,label:label,avg:p.avg,order:order,dt:dt,stale:stale});
   if(kind==='sell'){if(!best||main>best.main)best=list[list.length-1];}
   else{if(!best||main<best.main)best=list[list.length-1];}
  }
@@ -500,6 +506,9 @@ function showTip(id,kind,x,y){
    if(it.label)hrow+='<span class="ptavg">'+it.label+'</span>';
    if(age)hrow+='<span class="ptage'+(it.stale?' ptstale':'')+'">'+age+'</span>';
    hrow+='</span>';
+   if(it.avg>0&&Math.round(it.avg)!==Math.round(it.main)){
+    hrow+='<span class="ptavg2">средн: '+fmtNum(it.avg)+'</span>';
+   }
    var vol=(state.history[id]&&state.history[id][it.city])||0;
    var volHtml='';
    if(vol>0){
@@ -645,3 +654,4 @@ setInterval(function(){if(state.catalog==='offline')loadCatalog();},90000);
 </script>
 </body>
 </html>
+
