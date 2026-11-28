@@ -1036,3 +1036,15 @@ window.addEventListener('beforeinstallprompt',function(e){
  e.preventDefault();deferredPrompt=e;$('#installBtn').style.display='inline-block';
 });
 $('#installBtn').addEventListener('click',function
+$('#installBtn').addEventListener('click',function(){
+ if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;$('#installBtn').style.display='none';}
+});
+
+loadInv();renderInv();
+initCraftUI();renderCraft();
+if(!loadCache())loadCatalog();
+setInterval(function(){if(state.catalog==='offline')loadCatalog();},90000);
+})();
+</script>
+</body>
+</html>
