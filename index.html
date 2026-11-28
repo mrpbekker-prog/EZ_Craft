@@ -79,6 +79,8 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 .crsrow{font-size:13px;padding:2px 0}
 .crsp{color:var(--green)}
 .crsn{color:var(--red)}
+.crsvol{color:var(--muted);font-size:11px}
+.crsvolthin{color:#a06a3a}
 .craftset{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:13px;color:var(--muted)}
 .craftset label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .craftset input[type=number]{width:100px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px;font-size:13px}
@@ -160,7 +162,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <tbody id="craftBody"></tbody>
 <tfoot id="craftFoot"></tfoot>
 </table>
-<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи по умолчанию — лучший ордер покупки, вписанная сохранится. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером). Плата за крафт вписывается с окна станции: если там сумма за партию — раздели на число единиц готового предмета.</p>
+<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи по умолчанию — лучший ордер покупки, вписанная сохранится. Рядом с рынком — среднесуточный объём продаж за последнюю неделю (до 100/день — тёплым цветом, рынок жидкий). Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером). Плата за крафт вписывается с окна станции: если там сумма за партию — раздели на число единиц готового предмета.</p>
 </div>
 
 <div id="pricetip"></div>
@@ -271,6 +273,7 @@ var saleOver={};
 try{var _so=localStorage.getItem(CRAFT_SALE_KEY);saleOver=_so?JSON.parse(_so):{};}catch(e){saleOver={};}
 function saveSaleOver(){try{localStorage.setItem(CRAFT_SALE_KEY,JSON.stringify(saleOver));}catch(e){}}
 var craftPrices={},craftPricesTs=0,craftLoading=false,craftCbs=[];
+var craftHist={},craftHistTs=0,craftHistLoading=false,craftHistCbs=[];
 
 function $(s){return document.querySelector(s);}
 function iconUrl(id,size){return RENDER+encodeURIComponent(id)+'.png?size='+(size||64);}
@@ -520,6 +523,8 @@ function selectCraft(it){
  if(it.cat==='gear'&&it.id.indexOf('TOOL_')>=0){$('#cench').value='0';$('#cench').disabled=true;}
  else $('#cench').disabled=false;
  updateCraftPreview();renderCraft();
+ fetchCraftPrices(false);
+ fetchCraftHistory(false);
 }
 function updateCraftPreview(){
  var pv=$('#cpreview');
@@ -667,6 +672,70 @@ function fetchHistory(force,cb){
 function runHistCbs(){
  var cbs=histCbs;histCbs=[];
  for(var i=0;i<cbs.length;i++)try{cbs[i]();}catch(e){}
+}
+
+function craftHistFresh(){
+ return craftHistTs&&(Date.now()-craftHistTs<300000);
+}
+function runCraftHistCbs(){
+ var cbs=craftHistCbs;craftHistCbs=[];
+ for(var i=0;i<cbs.length;i++)try{cbs[i]();}catch(e){}
+}
+function fetchCraftHistory(force,cb){
+ if(cb)craftHistCbs.push(cb);
+ if(craftHistLoading)return;
+ if(!force&&craftHistFresh()){runCraftHistCbs();return;}
+ var sel=state.csel;
+ if(!sel||!sel.base){runCraftHistCbs();return;}
+ craftHistLoading=true;
+ var pid=buildEnchId(sel.base,sel.ench);
+ var ids=[pid];
+ var baseId=stripEnch(pid);
+ if(baseId!==pid)ids.push(baseId);
+ var start=new Date(Date.now()-7*24*3600*1000);
+ var end=new Date();
+ function dstr(d){return d.toISOString().slice(0,10);}
+ var url=historyApi()+ids.map(function(s){return encodeURIComponent(s);}).join(',')+'?time-scale=24&qualities=1&dates='+dstr(start)+':'+dstr(end);
+ tryFetch(url,15000).then(function(txt){
+  var data=JSON.parse(txt);
+  var map={};
+  for(var i=0;i<(data||[]).length;i++){
+   var r=data[i];
+   if(!r.item_id||!r.location)continue;
+   if(ids.indexOf(r.item_id)<0)continue;
+   var arr=(r.data||[]).slice(-7);
+   var total=0,wsum=0,wc=0;
+   for(var j=0;j<arr.length;j++){
+    var cnt=arr[j].item_count||0;total+=cnt;
+    var av=arr[j].avg_price||0;
+    if(av>0&&cnt>0){wsum+=av*cnt;wc+=cnt;}
+   }
+   if(!map[r.item_id])map[r.item_id]={};
+   map[r.item_id][r.location]={vol:total/7,avg:wc>0?wsum/wc:0};
+  }
+  craftHist=map;craftHistTs=Date.now();
+ }).catch(function(){}).then(function(){
+  craftHistLoading=false;runCraftHistCbs();
+ });
+}
+function craftVolHtml(pid){
+ var hist=craftHist[pid]||craftHist[stripEnch(pid)]||{};
+ var isBase=!craftHist[pid]&&!!craftHist[stripEnch(pid)];
+ var pf=craftPrices[pid];
+ var volTxt='',volCls='crsvol';
+ if(pf&&pf.buy>0&&hist[pf.buyCity]&&hist[pf.buyCity].vol>0){
+  if(hist[pf.buyCity].vol<100)volCls+=' crsvolthin';
+  volTxt=' ~'+fmtNum(hist[pf.buyCity].vol)+'/дн за нед.';
+ }else if(saleOver[pid]!=null&&!isNaN(parseFloat(saleOver[pid]))){
+  var mv=0,mc='';
+  for(var c in hist){if(hist[c].vol>mv){mv=hist[c].vol;mc=c;}}
+  if(mc){
+   if(mv<100)volCls+=' crsvolthin';
+   volTxt=' ~'+fmtNum(mv)+'/дн за нед. ('+cityName(mc)+' — самый ёмкий рынок)';
+  }
+ }
+ if(isBase&&volTxt)volTxt+=' (данные по обычной версии)';
+ return volTxt?'<span class="'+volCls+'">'+volTxt+'</span>':'';
 }
 
 function hideTip(){$('#pricetip').style.display='none';state.tip.id=null;}
@@ -905,7 +974,11 @@ function renderCraft(){
   var revenue=salePrice*(1-taxRate)*(craftCfg.order?(1-0.025):1);
   var profit=revenue-costU;
   var cls=profit>=0?'crsp':'crsn';
-  html+='<div class="crsrow">Цена продажи: <input type="number" id="salePriceInp" min="0" step="0.01" value="'+salePrice+'"> <span class="mytotal">'+(saleOver[pid]!=null?'своя цена':(pf&&pf.buy>0?'рынок: '+cityName(pf.buyCity):'своё значение'))+'</span></div>';
+  var volHtml=craftVolHtml(pid);
+  if(!volHtml&&!craftHistFresh()&&!craftHistLoading){
+   fetchCraftHistory(false,function(){renderCraft();});
+  }
+  html+='<div class="crsrow">Цена продажи: <input type="number" id="salePriceInp" min="0" step="0.01" value="'+salePrice+'"> <span class="mytotal">'+(saleOver[pid]!=null?'своя цена':(pf&&pf.buy>0?'рынок: '+cityName(pf.buyCity):'своё значение'))+'</span>'+(volHtml?' '+volHtml:'')+'</div>';
   html+='<div class="crsrow">Выручка за 1 шт (налог '+Math.round(taxRate*100)+'%'+(craftCfg.order?', ордер −2,5%':'')+'): <b>'+fmtNum(revenue)+'</b></div>';
   html+='<div class="crsrow '+cls+'">Прибыль за 1 шт: '+fmtNum(profit)+'</div>';
   html+='<div class="crsrow '+cls+'">Общая прибыль за '+fmtNum(qty)+' шт: '+fmtNum(profit*qty)+'</div>';
@@ -946,7 +1019,7 @@ function initCraftUI(){
   if(row)selectCraft(state.cresults[parseInt(row.getAttribute('data-i'),10)]);
  });
  $('#cench').addEventListener('change',function(){
-  if(state.csel){state.csel.ench=parseInt($('#cench').value,10)||0;updateCraftPreview();renderCraft();}
+  if(state.csel){state.csel.ench=parseInt($('#cench').value,10)||0;updateCraftPreview();renderCraft();fetchCraftPrices(false);fetchCraftHistory(false);}
  });
  $('#craftQty').addEventListener('input',renderCraft);
  rr.addEventListener('change',renderCraft);
@@ -960,6 +1033,7 @@ function initCraftUI(){
  $('#craftLoadBtn').addEventListener('click',function(){
   var b=$('#craftLoadBtn');b.disabled=true;
   fetchCraftPrices(true,function(){b.disabled=false;renderCraft();});
+  fetchCraftHistory(true,function(){renderCraft();});
  });
 }
 
@@ -1063,7 +1137,8 @@ $('#serverSel').value=curServer;
 $('#serverSel').addEventListener('change',function(){
  curServer=$('#serverSel').value;
  try{localStorage.setItem(SERVER_KEY,curServer);}catch(e){}
- state.prices={};state.pricesTs=0;state.history={};state.historyTs=0;craftPrices={};craftPricesTs=0;
+ state.prices={};state.pricesTs=0;state.history={};state.historyTs=0;
+ craftPrices={};craftPricesTs=0;craftHist={};craftHistTs=0;
  if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);
  renderCraft();
 });
