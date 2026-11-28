@@ -846,6 +846,7 @@ function renderCraft(){
  var rr=parseFloat($('#craftRR').value)||0;
  var feeU=craftCfg.fee||0;
  var taxRate=craftCfg.prem?0.04:0.08;
+
  var pid=buildEnchId(sel.base,sel.ench);
  var total=0,anyPrice=false,allPriced=true;
  for(var i=0;i<rec.length;i++){(function(c){
