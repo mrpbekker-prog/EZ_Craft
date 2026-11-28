@@ -57,11 +57,14 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 .pbtn2:hover{border-color:var(--gold);color:var(--gold)}
 #pricetip{position:fixed;z-index:100;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;min-width:200px}
 .pttitle{color:var(--muted);font-size:11px;font-weight:600;margin-bottom:4px}
-.ptrow{display:flex;justify-content:space-between;gap:14px;padding:2px 0}
+.ptrow{display:flex;justify-content:space-between;gap:14px;padding:2px 0;align-items:baseline}
 .ptcity{color:var(--muted)}
 .ptbest{color:var(--green);font-weight:700}
 .ptage{color:var(--muted);font-size:10px;margin-left:6px}
 .ptstale{color:#a06a3a}
+.ptavg{color:var(--muted);font-size:10px;margin-left:4px}
+.ptvol{color:var(--muted);font-size:10px;margin-top:1px}
+.ptvolthin{color:#a06a3a}
 .ptnone{color:var(--muted);font-size:12px}
 .footrow td{color:var(--muted);font-weight:600;font-size:12px}
 .del{background:none;border:0;color:var(--red);cursor:pointer;font-size:16px}
@@ -108,7 +111,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 
 <table id="invTable"><thead id="invHead"></thead><tbody id="invBody"></tbody><tfoot id="invFoot"></tfoot></table>
 <div class="empty" id="invEmpty" style="display:none">Склад пуст. Найдите предметы через поиск выше.</div>
-<p class="hint">Наведите на «Продажа» или «Покупка» в строке предмета — появится список цен по всем городам, самая выгодная подсвечена зелёным. Фактическую стоимость вписывайте в колонку «Моя цена» — внизу появится итог. Данные сохраняются автоматически.</p>
+<p class="hint">Наведите на «Продажа» или «Покупка» в строке предмета — появится список цен по городам, самая выгодная подсвечена зелёным. Под городом показан среднесуточный объём продаж; при маленьком объёме (до 100/день) он подсвечен тёплым цветом. Если ордер старше 12 часов, основной считается средняя цена. Фактическую стоимость вписывайте в колонку «Моя цена». Данные сохраняются автоматически.</p>
 </div>
 
 <div id="tabCraft" class="placeholder">Крафт (в разработке). Пока добавляйте предметы на вкладке «Склад».</div>
@@ -120,6 +123,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 "use strict";
 var RENDER='https://render.albiononline.com/v1/item/';
 var PRICES_API='https://west.albion-online-data.com/api/v2/stats/prices/';
+var HISTORY_API='https://west.albion-online-data.com/api/v2/stats/history/';
 var CACHE_KEY='albion_cat_v3';
 var INV_KEY='albion_inv_v1';
 var SOURCES=[
@@ -154,7 +158,7 @@ var OFFLINE=[
 var RES_SET={ORE:1,WOOD:1,HIDE:1,FIBER:1,ROCK:1};
 var MAT_SET={CLOTH:1,LEATHER:1,METALBAR:1,PLANKS:1,STONEBLOCK:1};
 var catalog=[], fullMap={};
-var state={filter:'all', selected:null, catalog:'loading', hl:-1, results:[], prices:{}, pricesTs:0, pricesLoading:false, tip:{id:null,kind:null,x:0,y:0}};
+var state={filter:'all', selected:null, catalog:'loading', hl:-1, results:[], prices:{}, pricesTs:0, pricesLoading:false, history:{}, historyTs:0, historyLoading:false, tip:{id:null,kind:null,x:0,y:0}};
 var inv=[];
 
 function $(s){return document.querySelector(s);}
@@ -182,6 +186,11 @@ function nameFor(base,ench){
 function byIdLookup(base){for(var i=0;i<catalog.length;i++)if(catalog[i].id===base)return catalog[i];return null;}
 function fmtNum(n){return Math.round(n).toLocaleString('ru-RU');}
 function cityName(c){return CITY_RU[c]!==undefined?CITY_RU[c]:c;}
+function uniqueIds(){
+ var ids=[],seen={};
+ for(var i=0;i<inv.length;i++){var x=inv[i];if(!seen[x.id]){seen[x.id]=1;ids.push(x.id);}}
+ return ids;
+}
 
 function setStatus(mode,extra){
  var el=$('#status');el.className='status '+mode;
@@ -379,6 +388,10 @@ function isStale(dstr){
 function pricesFresh(){
  return state.pricesTs&&(Date.now()-state.pricesTs<300000);
 }
+function historyFresh(){
+ return state.historyTs&&(Date.now()-state.historyTs<300000);
+}
+
 var priceCbs=[];
 function fetchPrices(force,cb){
  if(cb)priceCbs.push(cb);
@@ -386,8 +399,7 @@ function fetchPrices(force,cb){
  if(!force&&pricesFresh()){runPriceCbs();return;}
  if(!inv.length){runPriceCbs();return;}
  state.pricesLoading=true;
- var ids=[],seen={};
- for(var i=0;i<inv.length;i++){var x=inv[i];if(!seen[x.id]){seen[x.id]=1;ids.push(x.id);}}
+ var ids=uniqueIds();
  var url=PRICES_API+ids.map(function(s){return encodeURIComponent(s);}).join(',')+'?qualities=1';
  tryFetch(url,15000).then(function(txt){
   var data=JSON.parse(txt);
@@ -401,18 +413,51 @@ function fetchPrices(force,cb){
     sell:r.sell_price_min||0,
     buy:r.buy_price_max||0,
     sellDate:r.sell_price_min_date||null,
-    buyDate:r.buy_price_max_date||null
+    buyDate:r.buy_price_max_date||null,
+    avg:r.avg_price||0
    });
   }
   state.prices=map;state.pricesTs=Date.now();
- }).catch(function(){state.pricesTs=Date.now();});
- state.pricesLoading=false;
- runPriceCbs();
+ }).catch(function(){state.pricesTs=Date.now();}).then(function(){
+  state.pricesLoading=false;runPriceCbs();
+ });
 }
 function runPriceCbs(){
  var cbs=priceCbs;priceCbs=[];
  for(var i=0;i<cbs.length;i++)try{cbs[i]();}catch(e){}
 }
+
+var histCbs=[];
+function fetchHistory(force,cb){
+ if(cb)histCbs.push(cb);
+ if(state.historyLoading)return;
+ if(!force&&historyFresh()){runHistCbs();return;}
+ if(!inv.length){runHistCbs();return;}
+ state.historyLoading=true;
+ var ids=uniqueIds();
+ var url=HISTORY_API+ids.map(function(s){return encodeURIComponent(s);}).join(',')+'?time-scale=24&qualities=1';
+ tryFetch(url,15000).then(function(txt){
+  var data=JSON.parse(txt);
+  var map={};
+  for(var i=0;i<(data||[]).length;i++){
+   var r=data[i];
+   if(!r.item_id||!r.location)continue;
+   var arr=r.data||[];
+   var sum=0,n=0;
+   for(var j=0;j<arr.length;j++){sum+=(arr[j].item_count||0);n++;}
+   if(!map[r.item_id])map[r.item_id]={};
+   map[r.item_id][r.location]=n?sum/n:0;
+  }
+  state.history=map;state.historyTs=Date.now();
+ }).catch(function(){state.historyTs=Date.now();}).then(function(){
+  state.historyLoading=false;runHistCbs();
+ });
+}
+function runHistCbs(){
+ var cbs=histCbs;histCbs=[];
+ for(var i=0;i<cbs.length;i++)try{cbs[i]();}catch(e){}
+}
+
 function hideTip(){$('#pricetip').style.display='none';state.tip.id=null;}
 function showTip(id,kind,x,y){
  state.tip.id=id;state.tip.kind=kind;state.tip.x=x;state.tip.y=y;
@@ -420,20 +465,28 @@ function showTip(id,kind,x,y){
  if(!pricesFresh()||!state.prices[id]){
   tip.innerHTML='<div class="ptnone">Загрузка цен…</div>';
   placeTip(x,y);tip.style.display='block';
-  fetchPrices(true,function(){if(state.tip.id===id&&state.tip.kind===kind)showTip(id,kind,state.tip.x,state.tip.y);});
+  var rerender=function(){if(state.tip.id===id&&state.tip.kind===kind)showTip(id,kind,state.tip.x,state.tip.y);};
+  fetchPrices(true,rerender);
+  fetchHistory(true,rerender);
   return;
  }
  var arr=state.prices[id];
  var list=[],best=null;
  for(var i=0;i<arr.length;i++){
   var p=arr[i];
-  var val,dt;
-  if(kind==='sell'){val=p.buy;dt=p.buyDate;}
-  else{val=p.sell;dt=p.sellDate;}
-  if(!val||val<=0)continue;
-  list.push({city:p.city,val:val,dt:dt});
-  if(kind==='sell'){if(!best||val>best.val)best=list[list.length-1];}
-  else{if(!best||val<best.val)best=list[list.length-1];}
+  var order,dt;
+  if(kind==='sell'){order=p.buy;dt=p.buyDate;}
+  else{order=p.sell;dt=p.sellDate;}
+  var stale=isStale(dt);
+  var main,label;
+  if(order>0&&!stale){main=order;label='';}
+  else if(p.avg>0){main=p.avg;label='средняя';}
+  else if(order>0){main=order;label='старый ордер';}
+  else{main=null;label='';}
+  if(main==null||main<=0)continue;
+  list.push({city:p.city,main:main,label:label,order:order,dt:dt,stale:stale});
+  if(kind==='sell'){if(!best||main>best.main)best=list[list.length-1];}
+  else{if(!best||main<best.main)best=list[list.length-1];}
  }
  var html='<div class="pttitle">'+(kind==='sell'?'Где выгоднее продать':'Где выгоднее купить')+'</div>';
  if(!list.length){html+='<div class="ptnone">Нет данных по городам</div>';}
@@ -443,12 +496,24 @@ function showTip(id,kind,x,y){
    var isBest=(best&&it===best);
    var cls=isBest?'ptbest':'';
    var age=fmtAge(it.dt);
-   var stale=isStale(it.dt);
-   html+='<div class="ptrow"><span class="ptcity">'+cityName(it.city)+'</span><span class="'+cls+'">'+fmtNum(it.val)+(age?'<span class="ptage'+(stale?' ptstale':'')+'">'+age+'</span>':'')+'</span></div>';
+   var hrow='<span class="'+cls+'">'+fmtNum(it.main);
+   if(it.label)hrow+='<span class="ptavg">'+it.label+'</span>';
+   if(age)hrow+='<span class="ptage'+(it.stale?' ptstale':'')+'">'+age+'</span>';
+   hrow+='</span>';
+   var vol=(state.history[id]&&state.history[id][it.city])||0;
+   var volHtml='';
+   if(vol>0){
+    var thin=vol<100?' ptvolthin':'';
+    volHtml='<span class="ptvol'+thin+'">~'+fmtNum(vol)+'/дн</span>';
+   }
+   html+='<div class="ptrow"><span class="ptcity">'+cityName(it.city)+volHtml+'</span>'+hrow+'</div>';
   }
  }
  tip.innerHTML=html;
  placeTip(x,y);tip.style.display='block';
+ if(!historyFresh()){
+  fetchHistory(false,function(){if(state.tip.id===id&&state.tip.kind===kind)showTip(id,kind,state.tip.x,state.tip.y);});
+ }
 }
 function placeTip(x,y){
  var tip=$('#pricetip');
@@ -554,7 +619,10 @@ document.querySelectorAll('.filters button[data-f]').forEach(function(b){
   b.classList.add('active');state.filter=b.getAttribute('data-f');renderInv();
  });
 });
-$('#refreshBtn').addEventListener('click',function(){fetchPrices(true,function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);});});
+$('#refreshBtn').addEventListener('click',function(){
+ var rerender=function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);};
+ fetchPrices(true,rerender);fetchHistory(true,rerender);
+});
 $('#tabInvBtn').addEventListener('click',function(){$('#tabInv').style.display='';$('#tabCraft').style.display='none';$('#tabInvBtn').classList.add('active');$('#tabCraftBtn').classList.remove('active');});
 $('#tabCraftBtn').addEventListener('click',function(){$('#tabInv').style.display='none';$('#tabCraft').style.display='block';$('#tabCraftBtn').classList.add('active');$('#tabInvBtn').classList.remove('active');});
 $('#checkBtn').addEventListener('click',function(){state.catalog='loading';loadCatalog();});
