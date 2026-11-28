@@ -230,6 +230,8 @@ var INV_CITY_KEY='albion_inv_city_v1';
 var invCity='';
 try{invCity=localStorage.getItem(INV_CITY_KEY)||'';}catch(e){}
 function saveInvCity(){try{localStorage.setItem(INV_CITY_KEY,invCity);}catch(e){}}
+ if(invCity==='Black Market'){invCity='';saveInvCity();}
+
 var SERVERS={
  east:{name:'Европа',base:'https://east.albion-online-data.com/api/v2/stats/'},
  west:{name:'Америка',base:'https://west.albion-online-data.com/api/v2/stats/'},
