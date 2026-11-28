@@ -201,7 +201,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <tbody id="craftBody"></tbody>
 <tfoot id="craftFoot"></tfoot>
 </table>
-<p class="hint">Рецепты — стандартные значения из игры. Переработка материалов: цепочка начинается с готового материала T3, дальше — сырьё каждого тира (тип минус 3). Зачарованный материал требует зачарованное сырьё того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. При крафте 1 штуки в колонке «Нужно» показывается полный рецептурный расход, а возврат учитывается только в себестоимости (строка «в цене»); с 2 штук возврат учитывается и в количестве, и в цене. Потребность на всё количество округляется вверх. Если на складе не хватает — красная «докупить» добавляет недостающее на склад. «Скрафтить» списывает компоненты (только если всего хватает). «Сохранить расчёт» переносит крафт на вкладку «Расчёты». Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи: для материалов — лучший покупной ордер по городам без Кэирлеона, для остального — Чёрный рынок. Рядом — среднесуточный объём продаж и средняя цена за последнюю неделю по тому же городу. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
+<p class="hint">Рецепты — актуальные значения из игры. Переработка материалов: цепочка начинается с готового материала T3, дальше — сырьё каждого тира: T4 → 2, T5 → 3, T6 → 4, T7 → 5, T8 → 5 сырья + 1 материал предыдущего тира. Зачарованный материал требует зачарованное сырьё того же тира. Артефактная экипировка требует ещё и артефакт своего тира (обычный, без зачарования); возврат ресурсов на артефакт не действует. При крафте 1 штуки в колонке «Нужно» показывается полный рецептурный расход, а возврат учитывается только в себестоимости (строка «в цене»); с 2 штук возврат учитывается и в количестве, и в цене. Потребность на всё количество округляется вверх. Если на складе не хватает — красная «докупить» добавляет недостающее на склад. «Скрафтить» списывает компоненты (только если всего хватает). «Сохранить расчёт» переносит крафт на вкладку «Расчёты». Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи: для материалов — лучший покупной ордер по городам без Кэирлеона, для остального — Чёрный рынок. Рядом — среднесуточный объём продаж и средняя цена за последнюю неделю по тому же городу. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
 </div>
 
 <div id="tabCalc">
@@ -278,45 +278,73 @@ var calcs=[];
 
 var MAT_RU={CLOTH:'Ткань',LEATHER:'Кожа',METALBAR:'Металлический слиток',PLANKS:'Доски',STONEBLOCK:'Каменный блок'};
 var RAW_BY_MAT={CLOTH:'FIBER',LEATHER:'HIDE',METALBAR:'ORE',PLANKS:'WOOD',STONEBLOCK:'ROCK'};
+// Переработка: сколько сырья нужно на 1 материал своего тира (T4:2, T5:3, T6:4, T7:5, T8:5 + 1 материал пред. тира)
+var REFINE_RAW={4:2,5:3,6:4,7:5,8:5};
+// Броня: один ресурс своего семейства (шлем 8, броня 16, сапоги 8)
+var ARMOR_MAIN={PLATE:'METALBAR',LEATHER:'LEATHER',CLOTH:'CLOTH'};
+var ARMOR_Q={HEAD:8,ARMOR:16,SHOES:8};
+// Оф-хенды, сумки, плащи (всего 8 единиц; Orb/Quiver/Standard — сверить при случае)
+var SMALL_TPL={
+ 'OFF_SHIELD':[['PLANKS',4],['METALBAR',4]],
+ 'OFF_TORCH':[['PLANKS',4],['CLOTH',4]],
+ 'OFF_BOOK':[['CLOTH',4],['LEATHER',4]],
+ 'OFF_ORB':[['CLOTH',4],['METALBAR',4]],
+ 'OFF_ARROW':[['PLANKS',4],['LEATHER',4]],
+ 'OFF_STANDARD':[['PLANKS',4],['CLOTH',4]],
+ 'BAG':[['CLOTH',8],['LEATHER',8]],
+ 'CAPE':[['CLOTH',4],['LEATHER',4]]
+};
+// Инструменты (каменный молот подтверждён: 6 досок + 2 слитка)
+var TOOL_TPL={
+ 'HAMMER':[['PLANKS',6],['METALBAR',2]],
+ 'AXE':[['PLANKS',6],['METALBAR',2]],
+ 'PICK':[['METALBAR',6],['PLANKS',2]],
+ 'SICKLE':[['PLANKS',6],['CLOTH',2]],
+ 'KNIFE':[['PLANKS',6],['LEATHER',2]],
+ 'FISHINGROD':[['PLANKS',6],['CLOTH',2]]
+};
+// Оружие: свой рецепт у каждого типа (проверено по базе albiononline2d, версия 28–29)
+var WPN_TPL={
+ 'MAIN_SWORD':[['METALBAR',16],['LEATHER',8]],
+ 'MAIN_AXE':[['METALBAR',16],['PLANKS',8]],
+ 'MAIN_HAMMER':[['METALBAR',24]],
+ 'MAIN_MACE':[['METALBAR',16],['CLOTH',8]],
+ 'MAIN_DAGGER':[['METALBAR',12],['LEATHER',12]],
+ 'MAIN_SPEAR':[['PLANKS',16],['METALBAR',8]],
+ 'MAIN_FIRESTAFF':[['PLANKS',16],['METALBAR',8]],
+ 'MAIN_FROSTSTAFF':[['PLANKS',16],['METALBAR',8]],
+ 'MAIN_HOLYSTAFF':[['PLANKS',16],['CLOTH',8]],
+ 'MAIN_ARCANESTAFF':[['PLANKS',16],['METALBAR',8]],
+ 'MAIN_NATURESTAFF':[['PLANKS',16],['CLOTH',8]],
+ 'MAIN_CURSEDSTAFF':[['PLANKS',16],['METALBAR',8]],
+ '2H_SWORD':[['METALBAR',20],['LEATHER',12]],
+ '2H_AXE':[['METALBAR',20],['PLANKS',12]],
+ '2H_MACE':[['METALBAR',20],['CLOTH',12]],
+ '2H_HAMMER':[['METALBAR',20],['CLOTH',12]],
+ '2H_SPEAR':[['PLANKS',20],['METALBAR',12]],
+ '2H_QUARTERSTAFF':[['LEATHER',20],['METALBAR',12]],
+ '2H_BOW':[['PLANKS',32]],
+ '2H_LONGBOW':[['PLANKS',32]],
+ '2H_WARBOW':[['PLANKS',32]],
+ '2H_CROSSBOW':[['PLANKS',20],['METALBAR',12]],
+ '2H_FROSTSTAFF':[['PLANKS',20],['METALBAR',12]],
+ '2H_ARCANESTAFF':[['PLANKS',20],['METALBAR',12]],
+ '2H_HOLYSTAFF':[['PLANKS',20],['CLOTH',12]],
+ '2H_NATURESTAFF':[['PLANKS',20],['CLOTH',12]],
+ '2H_CURSEDSTAFF':[['PLANKS',20],['METALBAR',12]],
+ '2H_FIRESTAFF':[['PLANKS',20],['METALBAR',12]],
+ '2H_HALBERD':[['PLANKS',20],['METALBAR',12]],
+ '2H_IRONCLADSTAFF':[['LEATHER',20],['METALBAR',12]],
+ '2H_SOULSCYTHE':[['LEATHER',20],['METALBAR',12]],
+ '2H_GAUNTLET':[['PLANKS',16],['LEATHER',16]],
+ '2H_DAGGERPAIR':[['METALBAR',20],['LEATHER',12]]
+};
 var RR_OPTS=[
  {v:0.152,label:'Без фокуса (15,2%)'},
  {v:0.248,label:'Бонус-город без фокуса (24,8%)'},
  {v:0.367,label:'Фокус без бонуса (36,7%)'},
  {v:0.435,label:'Фокус в бонус-городе (43,5%)'}
 ];
-var EQ_TPL={
- 'HEAD_PLATE':{main:'METALBAR',sec:'PLANKS',q:[16,8]},
- 'HEAD_LEATHER':{main:'LEATHER',sec:'CLOTH',q:[16,8]},
- 'HEAD_CLOTH':{main:'CLOTH',sec:'PLANKS',q:[16,8]},
- 'ARMOR_PLATE':{main:'METALBAR',sec:'PLANKS',q:[24,12]},
- 'ARMOR_LEATHER':{main:'LEATHER',sec:'CLOTH',q:[24,12]},
- 'ARMOR_CLOTH':{main:'CLOTH',sec:'PLANKS',q:[24,12]},
- 'SHOES_PLATE':{main:'METALBAR',sec:'PLANKS',q:[16,8]},
- 'SHOES_LEATHER':{main:'LEATHER',sec:'CLOTH',q:[16,8]},
- 'SHOES_CLOTH':{main:'CLOTH',sec:'PLANKS',q:[16,8]},
- 'BAG':{main:'CLOTH',sec:'LEATHER',q:[16,8]},
- 'CAPE':{main:'CLOTH',sec:'LEATHER',q:[8,4]},
- 'OFF_SHIELD':{main:'METALBAR',sec:'PLANKS',q:[16,8]},
- 'OFF_TORCH':{main:'PLANKS',sec:'CLOTH',q:[16,8]},
- 'OFF_BOOK':{main:'CLOTH',sec:'PLANKS',q:[16,8]},
- 'OFF_ORB':{main:'CLOTH',sec:'PLANKS',q:[16,8]},
- 'OFF_ARROW':{main:'PLANKS',sec:'CLOTH',q:[16,8]},
- 'OFF_STANDARD':{main:'PLANKS',sec:'CLOTH',q:[16,8]},
- 'TOOL_AXE':{main:'PLANKS',sec:'METALBAR',q:[8,4]},
- 'TOOL_PICK':{main:'PLANKS',sec:'METALBAR',q:[8,4]},
- 'TOOL_SICKLE':{main:'PLANKS',sec:'CLOTH',q:[8,4]},
- 'TOOL_KNIFE':{main:'PLANKS',sec:'LEATHER',q:[8,4]},
- 'TOOL_HAMMER':{main:'PLANKS',sec:'METALBAR',q:[8,4]},
- 'TOOL_FISHINGROD':{main:'PLANKS',sec:'CLOTH',q:[8,4]}
-};
-function wpnRes(rest){
- if(/CROSSBOW/.test(rest))return ['PLANKS','METALBAR'];
- if(/QUARTERSTAFF/.test(rest))return ['PLANKS','LEATHER'];
- if(/GAUNTLET|STAFF|BOW/.test(rest))return ['PLANKS','CLOTH'];
- if(/DAGGER/.test(rest))return ['METALBAR','LEATHER'];
- if(/SPEAR/.test(rest))return ['PLANKS','METALBAR'];
- return ['METALBAR','PLANKS'];
-}
 var craftOver={};
 try{var _co=localStorage.getItem(CRAFT_OVER_KEY);craftOver=_co?JSON.parse(_co):{};}catch(e){craftOver={};}
 function saveCraftOver(){try{localStorage.setItem(CRAFT_OVER_KEY,JSON.stringify(craftOver));}catch(e){}}
@@ -363,7 +391,7 @@ function classify(rawId){
  var rest=m[2].replace(/_SET\d+$/,'').replace(FACT_RE,'');
  if(RES_SET[rest])return 'res';
  if(MAT_SET[rest])return 'mat';
- if(EQ_TPL[rest])return 'gear';
+ if(WPN_TPL[rest]||SMALL_TPL[rest])return 'gear';
  if(/^(MAIN_|2H_|OFF_|TOOL_)[A-Z0-9_]*$/.test(rest))return 'gear';
  return null;
 }
@@ -956,7 +984,7 @@ function refineChain(mat,tier,ench){
  var raw=RAW_BY_MAT[mat];
  var list=[{base:'T3_'+mat,ench:0,qty:1}];
  for(var t=4;t<=tier;t++){
-  list.push({base:'T'+t+'_'+raw,ench:ench,qty:(t-3)});
+  list.push({base:'T'+t+'_'+raw,ench:ench,qty:REFINE_RAW[t]});
  }
  return list;
 }
@@ -969,28 +997,27 @@ function recipeFor(base,ench){
  var fm=rest.match(FACT_RE);
  if(fm){fact=fm[1];rest=rest.slice(0,rest.length-fm[1].length-1);}
  var ar=rest.replace(/_SET\d+$/,'');
- var tpl=EQ_TPL[ar];
- if(tpl){
-  var list=[
-   {base:'T'+tier+'_'+tpl.main,ench:ench,qty:tpl.q[0]},
-   {base:'T'+tier+'_'+tpl.sec,ench:ench,qty:tpl.q[1]}
-  ];
-  if(fact)list.push({base:'T'+tier+'_ARTEFACT_'+ar+'_'+fact,ench:ench,qty:1});
-  return list;
+ function res(list){
+  var out=list.map(function(r){return {base:'T'+tier+'_'+r[0],ench:ench,qty:r[1]};});
+  if(fact)out.push({base:'T'+tier+'_ARTEFACT_'+ar+'_'+fact,ench:0,qty:1});
+  return out;
  }
- if(/^(2H_|MAIN_|OFF_|TOOL_)[A-Z0-9_]*$/.test(rest)){
-  var res=wpnRes(rest);
-  if(!res&&/^OFF_/.test(rest))res=['PLANKS','CLOTH'];
-  if(!res)return null;
-  var big=/^2H_/.test(rest)||/QUARTERSTAFF|GAUNTLET/.test(rest);
-  var q=big?[32,16]:[16,8];
-  var wlist=[
-   {base:'T'+tier+'_'+res[0],ench:ench,qty:q[0]},
-   {base:'T'+tier+'_'+res[1],ench:ench,qty:q[1]}
-  ];
-  if(fact)wlist.push({base:'T'+tier+'_ARTEFACT_'+ar+'_'+fact,ench:ench,qty:1});
-  return wlist;
+ var fam=null;
+ if(ar.indexOf('HEAD_')===0)fam='HEAD';
+ else if(ar.indexOf('ARMOR_')===0)fam='ARMOR';
+ else if(ar.indexOf('SHOES_')===0)fam='SHOES';
+ if(fam){
+  var main=ARMOR_MAIN[ar.slice(fam.length+1)];
+  if(!main)return null;
+  return res([[main,ARMOR_Q[fam]]]);
  }
+ if(SMALL_TPL[ar])return res(SMALL_TPL[ar]);
+ var tr=ar.replace(/^2H_TOOL_/,'');
+ if(tr!==ar||ar.indexOf('TOOL_')===0){
+  var tt=TOOL_TPL[tr.replace(/^TOOL_/,'')];
+  if(tt)return res(tt);
+ }
+ if(WPN_TPL[ar])return res(WPN_TPL[ar]);
  return null;
 }
 function craftPriceFor(cid,cbid,ench){
