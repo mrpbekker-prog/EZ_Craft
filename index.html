@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#141821">
+<meta name="description" content="Калькулятор ресурсов и материалов Albion Online">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Albion Calculator</title>
+<style>
+:root{--bg:#141821;--panel:#1c2230;--panel2:#232b3d;--border:#2e3850;--text:#e8ecf4;--muted:#8d97ad;--gold:#c9a34a;--green:#3fae6a;--blue:#4a7fd6;--purple:#9a5fd0;--orange:#e8a13a;--red:#d05555}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',Arial,sans-serif;padding:16px;max-width:900px;margin:0 auto}
+h1{font-size:22px;margin-bottom:4px}
+.status{display:inline-block;padding:4px 12px;border-radius:14px;font-size:12px;margin:8px 0}
+.status.loading{background:#3a3a20;color:var(--orange)}
+.status.online{background:#1d3a2a;color:#6fe0a0}
+.status.offline{background:#3a2818;color:var(--orange)}
+#checkBtn{display:none;margin-left:8px;font-size:12px;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 10px;cursor:pointer}
+#installBtn{display:none;margin-left:8px;font-size:12px;background:#2a3a2a;color:#6fe0a0;border:1px solid #3a5a3a;border-radius:6px;padding:4px 10px;cursor:pointer}
+.nav{display:flex;gap:8px;margin:12px 0}
+.nav button{background:var(--panel);color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:8px 20px;cursor:pointer;font-size:14px}
+.nav button.active{color:var(--text);border-color:var(--gold);background:var(--panel2)}
+.addrow{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;position:relative}
+#searchWrap{position:relative}
+#search{width:250px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px 10px;font-size:14px}
+#sug{position:absolute;top:100%;left:0;width:420px;max-height:320px;overflow-y:auto;background:var(--panel2);border:1px solid var(--border);border-radius:8px;z-index:50;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.sugrow{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer}
+.sugrow:hover,.sugrow.hl{background:#2c3650}
+.sugrow img{width:32px;height:32px;image-rendering:auto}
+.sugname{flex:1;font-size:13px}
+.sugtier{color:var(--muted);font-size:12px}
+#ench,#qty{background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px;font-size:14px}
+#qty{width:70px}
+#addBtn{background:var(--gold);color:#141821;border:0;border-radius:8px;padding:8px 18px;font-weight:600;cursor:pointer;font-size:14px}
+#addBtn:hover{filter:brightness(1.1)}
+#preview{display:none;margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--panel);align-items:center;gap:12px}
+#preview img{width:128px;height:128px}
+.pvname{font-size:15px;font-weight:600}
+.pvmeta{color:var(--muted);font-size:12px;margin-top:2px}
+.filters{display:flex;gap:8px;margin:14px 0 8px}
+.filters button{background:var(--panel);color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:13px}
+.filters button.active{color:var(--text);border-color:var(--gold);background:var(--panel2)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:10px;overflow:hidden}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
+.enchbadge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;font-size:11px;color:#fff}
+.e1{background:var(--green)}.e2{background:var(--blue)}.e3{background:var(--purple)}.e4{background:var(--orange)}
+.qtyin{width:70px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 6px;font-size:13px}
+.del{background:none;border:0;color:var(--red);cursor:pointer;font-size:16px}
+.empty{color:var(--muted);font-size:13px;padding:16px;text-align:center;background:var(--panel);border-radius:10px}
+.hint{color:var(--muted);font-size:12px;margin-top:10px}
+.placeholder{color:var(--muted);font-size:13px;padding:16px;background:var(--panel);border-radius:10px;margin-top:10px}
+#tabCraft{display:none}
+</style>
+</head>
+<body>
+<h1>Albion Calculator</h1>
+<div><span class="status loading" id="status">Загрузка каталога предметов…</span><button id="checkBtn">Проверить каталог</button><button id="installBtn">Установить приложение</button></div>
+
+<div class="nav">
+<button id="tabInvBtn" class="active">Склад</button>
+<button id="tabCraftBtn">Крафт</button>
+</div>
+
+<div id="tabInv">
+<div class="addrow">
+<div id="searchWrap">
+<input id="search" type="text" placeholder="Название предмета…" autocomplete="off">
+<div id="sug"></div>
+</div>
+<select id="ench">
+<option value="0">Зачарование: 0</option>
+<option value="1">Зачарование: 1</option>
+<option value="2">Зачарование: 2</option>
+<option value="3">Зачарование: 3</option>
+<option value="4">Зачарование: 4</option>
+</select>
+<input id="qty" type="number" min="1" value="1">
+<button id="addBtn">Добавить</button>
+</div>
+<div id="preview"><img id="pvimg" src=""><div><div class="pvname" id="pvname"></div><div class="pvmeta" id="pvmeta"></div></div></div>
+
+<div class="filters">
+<button data-f="all" class="active">Все</button>
+<button data-f="res">Сырые ресурсы</button>
+<button data-f="mat">Материалы</button>
+<button data-f="artefact">Артефакты</button>
+</div>
+
+<table id="invTable"><thead><tr><th>Предмет</th><th>Тир</th><th>Кол-во</th><th></th></tr></thead><tbody id="invBody"></tbody></table>
+<div class="empty" id="invEmpty" style="display:none">Склад пуст. Найдите предметы через поиск выше.</div>
+<p class="hint">Наберите название (можно по-русски), выберите зачарование, укажите количество и нажмите «Добавить». Данные сохраняются автоматически.</p>
+</div>
+
+<div id="tabCraft" class="placeholder">Крафт (в разработке). Пока добавляйте предметы на вкладке «Склад».</div>
+
+<script>
+(function(){
+"use strict";
+var RENDER='https://render.albiononline.com/v1/item/';
+var CACHE_KEY='albion_cat_v3';
+var INV_KEY='albion_inv_v1';
+var SOURCES=[
+ 'items.json',
+ 'https://cdn.jsdelivr.net/gh/ao-data/ao-bin-dumps@master/formatted/items.json',
+ 'https://cdn.statically.io/gh/ao-data/ao-bin-dumps/master/formatted/items.json',
+ 'https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/formatted/items.json'
+];
+var TXT_SOURCE='https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/formatted/items.txt';
+
+var OFFLINE=[
+ {id:'T4_ORE',ru:'Руда (T4)',cat:'res',tier:'T4'},{id:'T5_ORE',ru:'Руда (T5)',cat:'res',tier:'T5'},{id:'T6_ORE',ru:'Руда (T6)',cat:'res',tier:'T6'},{id:'T7_ORE',ru:'Руда (T7)',cat:'res',tier:'T7'},{id:'T8_ORE',ru:'Руда (T8)',cat:'res',tier:'T8'},
+ {id:'T4_WOOD',ru:'Древесина (T4)',cat:'res',tier:'T4'},{id:'T5_WOOD',ru:'Древесина (T5)',cat:'res',tier:'T5'},{id:'T6_WOOD',ru:'Древесина (T6)',cat:'res',tier:'T6'},{id:'T7_WOOD',ru:'Древесина (T7)',cat:'res',tier:'T7'},{id:'T8_WOOD',ru:'Древесина (T8)',cat:'res',tier:'T8'},
+ {id:'T4_HIDE',ru:'Шкуры (T4)',cat:'res',tier:'T4'},{id:'T5_HIDE',ru:'Шкуры (T5)',cat:'res',tier:'T5'},{id:'T6_HIDE',ru:'Шкуры (T6)',cat:'res',tier:'T6'},{id:'T7_HIDE',ru:'Шкуры (T7)',cat:'res',tier:'T7'},{id:'T8_HIDE',ru:'Шкуры (T8)',cat:'res',tier:'T8'},
+ {id:'T4_FIBER',ru:'Волокно (T4)',cat:'res',tier:'T4'},{id:'T5_FIBER',ru:'Волокно (T5)',cat:'res',tier:'T5'},{id:'T6_FIBER',ru:'Волокно (T6)',cat:'res',tier:'T6'},{id:'T7_FIBER',ru:'Волокно (T7)',cat:'res',tier:'T7'},{id:'T8_FIBER',ru:'Волокно (T8)',cat:'res',tier:'T8'},
+ {id:'T4_ROCK',ru:'Камень (T4)',cat:'res',tier:'T4'},{id:'T5_ROCK',ru:'Камень (T5)',cat:'res',tier:'T5'},{id:'T6_ROCK',ru:'Камень (T6)',cat:'res',tier:'T6'},{id:'T7_ROCK',ru:'Камень (T7)',cat:'res',tier:'T7'},{id:'T8_ROCK',ru:'Камень (T8)',cat:'res',tier:'T8'},
+ {id:'T4_CLOTH',ru:'Ткань (T4)',cat:'mat',tier:'T4'},{id:'T5_CLOTH',ru:'Ткань (T5)',cat:'mat',tier:'T5'},{id:'T6_CLOTH',ru:'Ткань (T6)',cat:'mat',tier:'T6'},{id:'T7_CLOTH',ru:'Ткань (T7)',cat:'mat',tier:'T7'},{id:'T8_CLOTH',ru:'Ткань (T8)',cat:'mat',tier:'T8'},
+ {id:'T4_LEATHER',ru:'Кожа (T4)',cat:'mat',tier:'T4'},{id:'T5_LEATHER',ru:'Кожа (T5)',cat:'mat',tier:'T5'},{id:'T6_LEATHER',ru:'Кожа (T6)',cat:'mat',tier:'T6'},{id:'T7_LEATHER',ru:'Кожа (T7)',cat:'mat',tier:'T7'},{id:'T8_LEATHER',ru:'Кожа (T8)',cat:'mat',tier:'T8'},
+ {id:'T4_METALBAR',ru:'Металлический слиток (T4)',cat:'mat',tier:'T4'},{id:'T5_METALBAR',ru:'Металлический слиток (T5)',cat:'mat',tier:'T5'},{id:'T6_METALBAR',ru:'Металлический слиток (T6)',cat:'mat',tier:'T6'},{id:'T7_METALBAR',ru:'Металлический слиток (T7)',cat:'mat',tier:'T7'},{id:'T8_METALBAR',ru:'Металлический слиток (T8)',cat:'mat',tier:'T8'},
+ {id:'T4_PLANKS',ru:'Доски (T4)',cat:'mat',tier:'T4'},{id:'T5_PLANKS',ru:'Доски (T5)',cat:'mat',tier:'T5'},{id:'T6_PLANKS',ru:'Доски (T6)',cat:'mat',tier:'T6'},{id:'T7_PLANKS',ru:'Доски (T7)',cat:'mat',tier:'T7'},{id:'T8_PLANKS',ru:'Доски (T8)',cat:'mat',tier:'T8'},
+ {id:'T4_STONEBLOCK',ru:'Каменный блок (T4)',cat:'mat',tier:'T4'},{id:'T5_STONEBLOCK',ru:'Каменный блок (T5)',cat:'mat',tier:'T5'},{id:'T6_STONEBLOCK',ru:'Каменный блок (T6)',cat:'mat',tier:'T6'},{id:'T7_STONEBLOCK',ru:'Каменный блок (T7)',cat:'mat',tier:'T7'},{id:'T8_STONEBLOCK',ru:'Каменный блок (T8)',cat:'mat',tier:'T8'},
+ {id:'T4_ARTEFACT_2H_LONGBOW_UNDEAD',ru:'Артефакт: 2h longbow — нежить (T4)',cat:'artefact',tier:'T4'},
+ {id:'T5_ARTEFACT_2H_LONGBOW_UNDEAD',ru:'Артефакт: 2h longbow — нежить (T5)',cat:'artefact',tier:'T5'},
+ {id:'T6_ARTEFACT_2H_LONGBOW_UNDEAD',ru:'Артефакт: 2h longbow — нежить (T6)',cat:'artefact',tier:'T6'},
+ {id:'T7_ARTEFACT_2H_LONGBOW_UNDEAD',ru:'Артефакт: 2h longbow — нежить (T7)',cat:'artefact',tier:'T7'},
+ {id:'T8_ARTEFACT_2H_LONGBOW_UNDEAD',ru:'Артефакт: 2h longbow — нежить (T8)',cat:'artefact',tier:'T8'},
+ {id:'T4_ARTEFACT_2H_HOLYSTAFF_HELL',ru:'Артефакт: 2h holystaff — ад (T4)',cat:'artefact',tier:'T4'},
+ {id:'T8_ARTEFACT_2H_HOLYSTAFF_HELL',ru:'Артефакт: 2h holystaff — ад (T8)',cat:'artefact',tier:'T8'}
+];
+
+var catalog=[], fullMap={}, state={filter:'all', selected:null, catalog:'loading', hl:-1, results:[]};
+var inv=[];
+
+function $(s){return document.querySelector(s);}
+function iconUrl(id,size){return RENDER+encodeURIComponent(id)+'.png?size='+(size||64);}
+function stripEnch(id){return id.split('@')[0];}
+function classify(rawId){
+ var base=stripEnch(rawId);
+ if(!/^T[4-8]_/.test(base))return null;
+ if(/_(RUNE|SOUL|RELIC)_/.test(base)||/_(RUNE|SOUL|RELIC)$/.test(base))return null;
+ if(base.indexOf('_ARTEFACT_')>=0)return 'artefact';
+ if(/_(ORE|WOOD|HIDE|FIBER|ROCK)/.test(base))return 'res';
+ if(/_(CLOTH|LEATHER|METALBAR|PLANKS|STONEBLOCK)$/.test(base))return 'mat';
+ return null;
+}
+function tierOf(base){var m=base.match(/^T([4-8])/);return m?'T'+m[1]:'';}
+function buildEnchId(base,ench){return ench>0? base+'_LEVEL'+ench+'@'+ench : base;}
+function nameFor(base,ench,cat){
+ var full=buildEnchId(base,ench);
+ if(fullMap[full]&&(fullMap[full].ru||fullMap[full].en))return fullMap[full].ru||fullMap[full].en;
+ var b=byIdLookup(base);
+ var n=b?(b.ru||b.en||base):base;
+ return ench>0? n+' @'+ench : n;
+}
+function byIdLookup(base){for(var i=0;i<catalog.length;i++)if(catalog[i].id===base)return catalog[i];return null;}
+
+function setStatus(mode,extra){
+ var el=$('#status');el.className='status '+mode;
+ if(mode==='loading'){el.textContent=extra||'Загрузка каталога предметов…';$('#checkBtn').style.display='none';}
+ else if(mode==='online'){el.textContent=extra||('Каталог загружен: '+catalog.length+' предметов');$('#checkBtn').style.display='none';}
+ else{el.textContent=extra||'Офлайн-режим: базовый список предметов (каталог недоступен)';$('#checkBtn').style.display='inline-block';}
+}
+
+function tryFetch(url,timeout){
+ return new Promise(function(res,rej){
+  var ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+  var to=setTimeout(function(){if(ctrl)ctrl.abort();rej(new Error('timeout'));},timeout);
+  fetch(url,ctrl?{signal:ctrl.signal}:{}).then(function(r){
+   if(!r.ok)throw new Error('http '+r.status);
+   return r.text();
+  }).then(function(t){clearTimeout(to);res(t);},function(e){clearTimeout(to);rej(e);});
+ });
+}
+
+function parseItemsJson(text){
+ var data=JSON.parse(text);
+ if(!Array.isArray(data)){
+  if(data&&Array.isArray(data.items))data=data.items;
+  else if(data&&Array.isArray(data.data))data=data.data;
+  else{var vals=Object.values(data);var arr=null;for(var i=0;i<vals.length;i++)if(Array.isArray(vals[i])){arr=vals[i];break;}if(!arr)throw new Error('format');data=arr;}
+ }
+ var out=[];
+ for(var i=0;i<data.length;i++){
+  var it=data[i];
+  var id=it.ID||it.id||it.UniqueName||it.uniqueName;
+  if(!id)continue;
+  var loc=it.LocalizedNames||it.LocalizedNamesObj||it.LocalizationName||{};
+  var ru=loc['RU-RU']||null, en=it.NameString||loc['EN-US']||null;
+  out.push({id:id,ru:ru,en:en});
+ }
+ return out;
+}
+function parseTxt(text){
+ var out=[];var lines=text.split('\n');
+ for(var i=0;i<lines.length;i++){
+  var line=lines[i];if(!line)continue;
+  var id=line.split(/\s+/)[0];
+  if(id)out.push({id:id,ru:null,en:null});
+ }
+ return out;
+}
+function ingest(all){
+ fullMap={};catalog=[];
+ for(var i=0;i<all.length;i++){
+  var it=all[i];
+  fullMap[it.id]={ru:it.ru,en:it.en};
+  var cat=classify(it.id);
+  if(!cat)continue;
+  if(it.id.indexOf('@')>=0)continue;
+  catalog.push({id:it.id,ru:it.ru,en:it.en,cat:cat,tier:tierOf(it.id)});
+ }
+}
+function saveCache(){
+ try{localStorage.setItem(CACHE_KEY,JSON.stringify({v:3,ts:Date.now(),items:catalog.map(function(x){return [x.id,x.ru,x.en];})}));}catch(e){}
+}
+function loadCache(){
+ try{
+  var raw=localStorage.getItem(CACHE_KEY);if(!raw)return false;
+  var c=JSON.parse(raw);if(c.v!==3||!c.items||c.items.length<100)return false;
+  var all=c.items.map(function(a){return {id:a[0],ru:a[1],en:a[2]};});
+  ingest(all);state.catalog='online';setStatus('online');
+  return true;
+ }catch(e){return false;}
+}
+function useOffline(){
+ state.catalog='offline';catalog=[];
+ for(var i=0;i<OFFLINE.length;i++){var o=OFFLINE[i];catalog.push({id:o.id,ru:o.ru,en:null,cat:o.cat,tier:o.tier});}
+ setStatus('offline');renderInv();
+ validateOffline();
+}
+function validateOffline(){
+ OFFLINE.forEach(function(o){
+  var img=new Image();img.referrerPolicy='no-referrer';
+  var done=false;
+  var to=setTimeout(function(){if(!done){done=true;o._ok=false;}},8000);
+  img.onload=function(){if(!done){done=true;clearTimeout(to);o._ok=true;}};
+  img.onerror=function(){if(!done){done=true;clearTimeout(to);o._ok=false;}};
+  img.src=iconUrl(o.id,64);
+ });
+}
+var loadBusy=false;
+function loadCatalog(){
+ if(loadBusy)return;loadBusy=true;
+ setStatus('loading');
+ var urls=SOURCES.concat([TXT_SOURCE]);
+ var chain=Promise.resolve();
+ urls.forEach(function(u,i){
+  chain=chain.then(function(){
+   if(state.catalog==='online')return;
+   setStatus('loading','Загрузка каталога: источник '+(i+1)+' из '+urls.length+'…');
+   return tryFetch(u,20000).then(function(txt){
+    if(state.catalog==='online')return;
+    var all=u.slice(-4)==='.txt'?parseTxt(txt):parseItemsJson(txt);
+    if(all.length>100){ingest(all);saveCache();state.catalog='online';loadBusy=false;setStatus('online');renderInv();return;}
+    throw new Error('small');
+   });
+  }).catch(function(){});
+ });
+ chain.then(function(){
+  loadBusy=false;
+  if(state.catalog!=='online')useOffline();
+ });
+}
+
+function search(q){
+ q=q.trim().toLowerCase();
+ if(!q)return [];
+ var res=[];
+ for(var i=0;i<catalog.length;i++){
+  var it=catalog[i];
+  if(state.filter!=='all'&&it.cat!==state.filter)continue;
+  if(OFFLINE._okMap&&OFFLINE._okMap[it.id]===false)continue;
+  var ru=(it.ru||'').toLowerCase(), en=(it.en||'').toLowerCase();
+  if(!q||ru.indexOf(q)>=0||en.indexOf(q)>=0||it.id.toLowerCase().indexOf(q)>=0)res.push(it);
+ }
+ return res.slice(0,20);
+}
+
+function renderSug(){
+ var q=$('#search').value;
+ state.results=search(q);
+ state.hl=state.results.length?0:-1;
+ var box=$('#sug');
+ if(!q){box.style.display='none';return;}
+ var html='';
+ for(var i=0;i<state.results.length;i++){
+  var it=state.results[i];
+  if(it._ok===false)continue;
+  var nm=it.ru||it.en||it.id;
+  var img=iconUrl(it.id,64);
+  html+='<div class="sugrow'+(i===state.hl?' hl':'')+'" data-i="'+i+'"><img src="'+img+'" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.visibility=\'hidden\'"><span class="sugname"></span><span class="sugtier">'+(it.tier||'')+'</span></div>';
+ }
+ var tmp=document.createElement('div');tmp.innerHTML=html;
+ var rows=tmp.querySelectorAll('.sugrow');
+ for(var j=0;j<rows.length;j++){
+  var idx=parseInt(rows[j].getAttribute('data-i'),10);
+  rows[j].querySelector('.sugname').textContent=state.results[idx].ru||state.results[idx].en||state.results[idx].id;
+ }
+ box.innerHTML='';while(tmp.firstChild)box.appendChild(tmp.firstChild);
+ box.style.display=box.children.length?'block':'none';
+}
+function closeSug(){$('#sug').style.display='none';}
+
+function selectItem(it){
+ state.selected=it;
+ $('#search').value=it.ru||it.en||it.id;
+ closeSug();
+ if(it.cat==='artefact'){$('#ench').value='0';$('#ench').disabled=true;}else{$('#ench').disabled=false;}
+ updatePreview();
+}
+function updatePreview(){
+ var pv=$('#preview');
+ if(!state.selected){pv.style.display='none';return;}
+ var ench=state.selected.cat==='artefact'?0:parseInt($('#ench').value,10);
+ var base=state.selected.id;
+ var id=buildEnchId(base,ench);
+ var nm=nameFor(base,ench,0);
+ $('#pvimg').src=iconUrl(id,128);
+ $('#pvimg').referrerPolicy='no-referrer';
+ $('#pvname').textContent=nm;
+ $('#pvmeta').textContent=(state.selected.tier||'')+' · Зачарование: '+ench;
+ pv.style.display='flex';
+}
+
+function loadInv(){
+ try{var raw=localStorage.getItem(INV_KEY);inv=raw?JSON.parse(raw):[];}catch(e){inv=[];}
+}
+function saveInv(){try{localStorage.setItem(INV_KEY,JSON.stringify(inv));}catch(e){}}
+function addToInv(){
+ var it=state.selected;
+ if(!it){
+  var res=search($('#search').value);
+  if(!res.length){alert('Сначала выберите предмет из списка');return;}
+  it=res[0];state.selected=it;
+ }
+ var ench=it.cat==='artefact'?0:parseInt($('#ench').value,10);
+ var qty=Math.max(1,parseInt($('#qty').value,10)||1);
+ var base=it.id;
+ var id=buildEnchId(base,ench);
+ var found=null;
+ for(var i=0;i<inv.length;i++)if(inv[i].id===id){found=inv[i];break;}
+ if(found)found.qty+=qty;
+ else inv.push({id:id,base:base,cat:it.cat,tier:it.tier||tierOf(base),ench:ench,qty:qty,name:nameFor(base,ench,0)});
+ saveInv();renderInv();
+}
+function renderInv(){
+ var body=$('#invBody');body.innerHTML='';
+ var rows=inv.filter(function(x){return state.filter==='all'||x.cat===state.filter;});
+ $('#invTable').style.display=rows.length?'table':'none';
+ $('#invEmpty').style.display=rows.length?'none':'block';
+ for(var i=0;i<rows.length;i++){(function(x){
+  var tr=document.createElement('tr');
+  var td1=document.createElement('td');
+  var img=document.createElement('img');img.src=iconUrl(x.id,64);img.referrerPolicy='no-referrer';img.loading='lazy';
+  img.onerror=function(){var ph=document.createElement('span');ph.textContent='□';img.replaceWith(ph);};
+  td1.appendChild(img);
+  var nm=document.createElement('span');nm.textContent=x.name;td1.appendChild(nm);
+  if(x.ench>0){var b=document.createElement('span');b.className='enchbadge e'+x.ench;b.textContent='@'+x.ench;td1.appendChild(b);}
+  var td2=document.createElement('td');td2.textContent=x.tier||'';
+  var td3=document.createElement('td');
+  var qi=document.createElement('input');qi.type='number';qi.min='1';qi.value=x.qty;qi.className='qtyin';
+  qi.onchange=function(){var v=Math.max(1,parseInt(qi.value,10)||1);x.qty=v;qi.value=v;saveInv();};
+  td3.appendChild(qi);
+  var td4=document.createElement('td');
+  var dl=document.createElement('button');dl.className='del';dl.textContent='✕';dl.title='Удалить';
+  dl.onclick=function(){inv=inv.filter(function(y){return y!==x;});saveInv();renderInv();};
+  td4.appendChild(dl);
+  tr.appendChild(td1);tr.appendChild(td2);tr.appendChild(td3);tr.appendChild(td4);
+  body.appendChild(tr);
+ })(rows[i]);}
+}
+
+$('#search').addEventListener('input',function(){renderSug();});
+$('#search').addEventListener('focus',function(){if($('#search').value)renderSug();});
+$('#search').addEventListener('keydown',function(e){
+ var open=$('#sug').style.display==='block'&&$('#sug').children.length;
+ if(e.key==='ArrowDown'&&open){e.preventDefault();state.hl=Math.min(state.hl+1,$('#sug').children.length-1);renderSug();}
+ else if(e.key==='ArrowUp'&&open){e.preventDefault();state.hl=Math.max(state.hl-1,0);renderSug();}
+ else if(e.key==='Enter'){
+  if(open&&state.hl>=0){e.preventDefault();selectItem(state.results[state.hl]);}
+  else if(!open){e.preventDefault();addToInv();}
+ }
+ else if(e.key==='Escape'){closeSug();}
+});
+document.addEventListener('click',function(e){
+ if(!$('#searchWrap').contains(e.target))closeSug();
+});
+$('#sug').addEventListener('click',function(e){
+ var row=e.target.closest('.sugrow');
+ if(row)selectItem(state.results[parseInt(row.getAttribute('data-i'),10)]);
+});
+$('#ench').addEventListener('change',updatePreview);
+$('#addBtn').addEventListener('click',function(){addToInv();});
+document.querySelectorAll('.filters button').forEach(function(b){
+ b.addEventListener('click',function(){
+  document.querySelectorAll('.filters button').forEach(function(x){x.classList.remove('active');});
+  b.classList.add('active');state.filter=b.getAttribute('data-f');renderInv();
+ });
+});
+$('#tabInvBtn').addEventListener('click',function(){$('#tabInv').style.display='';$('#tabCraft').style.display='none';$('#tabInvBtn').classList.add('active');$('#tabCraftBtn').classList.remove('active');});
+$('#tabCraftBtn').addEventListener('click',function(){$('#tabInv').style.display='none';$('#tabCraft').style.display='block';$('#tabCraftBtn').classList.add('active');$('#tabInvBtn').classList.remove('active');});
+$('#checkBtn').addEventListener('click',function(){state.catalog='loading';loadCatalog();});
+
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+ navigator.serviceWorker.register('./sw.js').catch(function(){});
+}
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){
+ e.preventDefault();deferredPrompt=e;$('#installBtn').style.display='inline-block';
+});
+$('#installBtn').addEventListener('click',function(){
+ if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;$('#installBtn').style.display='none';}
+});
+
+loadInv();renderInv();
+if(!loadCache())loadCatalog();
+setInterval(function(){if(state.catalog==='offline')loadCatalog();},90000);
+})();
+</script>
+</body>
+</html>
