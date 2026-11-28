@@ -81,6 +81,8 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 .crsn{color:var(--red)}
 .crsvol{color:var(--muted);font-size:11px}
 .crsvolthin{color:#a06a3a}
+.buylink{color:var(--red);cursor:pointer;text-decoration:underline;font-size:11px;font-weight:600}
+.buylink:hover{color:#ff7b7b}
 .craftset{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:13px;color:var(--muted)}
 .craftset label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .craftset input[type=number]{width:100px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px;font-size:13px}
@@ -158,11 +160,11 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 </div>
 <div id="craftRes" class="craftres"></div>
 <table id="craftTable">
-<thead><tr><th>Компонент</th><th>Кол-во</th><th>Цена за шт</th><th>Сумма</th></tr></thead>
+<thead><tr><th>Компонент</th><th>Нужно / есть</th><th>Цена за шт</th><th>Сумма</th></tr></thead>
 <tbody id="craftBody"></tbody>
 <tfoot id="craftFoot"></tfoot>
 </table>
-<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. Цены компонентов: минимальная цена продажи по городам; свою можно вписать в любое поле вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи по умолчанию — покупной ордер Чёрного рынка (все готовые предметы продаём там); рядом — среднесуточный объём продаж и средняя цена на Чёрном рынке за последнюю неделю (до 100/день — тёплым цветом, рынок жидкий). Если цены на Чёрном рынке нет — впишите свою в поле «Цена продажи». Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером). Плата за крафт вписывается с окна станции: если там сумма за партию — раздели на число единиц готового предмета.</p>
+<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. Потребность считается на всё количество с учётом возврата ресурсов и округляется вверх. Если на складе не хватает — рядом появится красная «докупить»: клик добавляет недостающее количество на склад автоматически. Цены компонентов: минимальная цена продажи по городам; свою можно вписать в любое поле вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи по умолчанию — покупной ордер Чёрного рынка; рядом — среднесуточный объём продаж и средняя цена за последнюю неделю. Если цены нет — впишите свою. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
 </div>
 
 <div id="pricetip"></div>
@@ -330,6 +332,11 @@ function uniqueIds(){
 function invPriceOf(id){
  for(var i=0;i<inv.length;i++)if(inv[i].id===id&&inv[i].myPrice!=null)return inv[i].myPrice;
  return null;
+}
+function invQtyOf(id){
+ var s=0;
+ for(var i=0;i<inv.length;i++)if(inv[i].id===id)s+=(inv[i].qty||0);
+ return s;
 }
 
 function setStatus(mode,extra){
@@ -554,10 +561,19 @@ function addToInv(){
  var qty=Math.max(1,parseInt($('#qty').value,10)||1);
  var base=it.id;
  var id=buildEnchId(base,ench);
+ addToInvById(id,base,qty);
+}
+function addToInvById(id,base,add){
  var found=null;
  for(var i=0;i<inv.length;i++)if(inv[i].id===id){found=inv[i];break;}
- if(found)found.qty+=qty;
- else inv.push({id:id,base:base,cat:it.cat,tier:it.tier||tierOf(base),ench:ench,qty:qty,myPrice:null,name:nameFor(base,ench)});
+ if(found){
+  found.qty+=add;
+ }else{
+  var b=base||stripEnch(id);
+  var cat=classify(id);
+  var ench=id.indexOf('@')>=0?parseInt(id.split('@')[1],10)||0:0;
+  inv.push({id:id,base:b,cat:cat||'mat',tier:tierOf(b),ench:ench,qty:add,myPrice:null,name:nameFor(b,ench)});
+ }
  saveInv();renderInv();
 }
 
@@ -929,9 +945,14 @@ function renderCraft(){
  var taxRate=craftCfg.prem?0.04:0.08;
  var pid=buildEnchId(sel.base,sel.ench);
  var total=0,anyPrice=false,allPriced=true;
+ var totalShort=0;
  for(var i=0;i<rec.length;i++){(function(c){
   var cid=buildEnchId(c.base,c.ench);
   var eff=c.qty*qty*(c.base.indexOf('_ARTEFACT_')>=0?1:(1-rr));
+  var need=Math.ceil(eff-0.000001);
+  var have=invQtyOf(cid);
+  var short=need>have?need-have:0;
+  if(short>0)totalShort+=short;
   var pr=craftPriceFor(cid,c.base,c.ench);
   var tr=document.createElement('tr');
   var td1=document.createElement('td');
@@ -941,7 +962,22 @@ function renderCraft(){
   var nm=document.createElement('span');nm.textContent=nameFor(c.base,c.ench);td1.appendChild(nm);
   if(pr.src){var sc=document.createElement('div');sc.className='mytotal';sc.textContent=pr.src;td1.appendChild(sc);}
   tr.appendChild(td1);
-  var td2=document.createElement('td');td2.textContent=fmtQty(eff);tr.appendChild(td2);
+  var td2=document.createElement('td');
+  td2.textContent=fmtNum(need);
+  if(have>0||short>0){
+   var haveLine=document.createElement('div');haveLine.className='mytotal';
+   haveLine.textContent='есть '+fmtNum(have);
+   td2.appendChild(haveLine);
+   if(short>0){
+    var bl=document.createElement('span');bl.className='buylink';bl.textContent='докупить '+fmtNum(short);
+    bl.onclick=function(){addToInvById(cid,c.base,short);};
+    td2.appendChild(bl);
+    td2.appendChild(document.createElement('br'));
+    var gap=document.createElement('span');gap.textContent=' ';
+    td2.appendChild(gap);
+   }
+  }
+  tr.appendChild(td2);
   var td3=document.createElement('td');
   var inp=document.createElement('input');inp.type='number';inp.min='0';inp.step='0.01';inp.className='cprice';inp.placeholder='—';
   if(pr.p!=null)inp.value=pr.p;
@@ -955,8 +991,8 @@ function renderCraft(){
   tr.appendChild(td3);
   var td4=document.createElement('td');
   if(pr.p!=null){
-   total+=eff*pr.p;anyPrice=true;
-   td4.textContent=fmtNum(eff*pr.p);
+   total+=need*pr.p;anyPrice=true;
+   td4.textContent=fmtNum(need*pr.p);
   }else{
    allPriced=false;
    td4.textContent='—';
@@ -966,7 +1002,7 @@ function renderCraft(){
  })(rec[i]);}
  var fr=document.createElement('tr');fr.className='footrow';
  var f1=document.createElement('td');f1.textContent='Итого:';fr.appendChild(f1);
- var f2=document.createElement('td');fr.appendChild(f2);
+ var f2=document.createElement('td');f2.textContent=totalShort>0?'не хватает: '+fmtNum(totalShort):'';fr.appendChild(f2);
  var f3=document.createElement('td');fr.appendChild(f3);
  var f4=document.createElement('td');f4.textContent=anyPrice?fmtNum(total):'—';fr.appendChild(f4);
  foot.appendChild(fr);
