@@ -85,10 +85,21 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 .buylink:hover{color:#ff7b7b}
 .cbtn{background:var(--green);color:#141821;border:0;border-radius:8px;padding:8px 20px;font-weight:600;cursor:pointer;font-size:13px;margin-top:8px}
 .cbtn:hover{filter:brightness(1.1)}
+.cbtn2{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 16px;font-weight:600;cursor:pointer;font-size:13px;margin-top:8px;margin-left:8px}
+.cbtn2:hover{border-color:var(--gold)}
+.sccard{margin:10px 0;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+.schead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.schead img{width:48px;height:48px}
+.scname{flex:1;font-size:14px;font-weight:600}
+.scdel{background:none;border:0;color:var(--red);cursor:pointer;font-size:16px}
+.scrow{font-size:13px;padding:3px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.scrow .lbl{color:var(--muted);min-width:210px}
+.scrow input[type=number]{width:110px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 6px;font-size:13px}
+.scrow select{background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 6px;font-size:13px}
 .craftset{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:13px;color:var(--muted)}
 .craftset label{display:flex;gap:6px;align-items:center;cursor:pointer}
 .craftset input[type=number]{width:100px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px;font-size:13px}
-#tabCraft{display:none}
+#tabCraft,#tabSaved{display:none}
 </style>
 </head>
 <body>
@@ -98,6 +109,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <div class="nav">
 <button id="tabInvBtn" class="active">Склад</button>
 <button id="tabCraftBtn">Крафт</button>
+<button id="tabSavedBtn">Расчеты</button>
 </div>
 
 <div id="tabInv">
@@ -166,7 +178,12 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <tbody id="craftBody"></tbody>
 <tfoot id="craftFoot"></tfoot>
 </table>
-<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. Потребность считается на всё количество с учётом возврата ресурсов и округляется вверх. Если на складе не хватает — рядом появится красная «докупить»: клик добавляет недостающее количество на склад. Кнопка «Скрафтить» списывает компоненты со склада (только если всего хватает) и удаляет обнулённые строки. Цены компонентов: минимальная цена продажи по городам; свою можно вписать в любое поле вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи по умолчанию — покупной ордер Чёрного рынка; рядом — среднесуточный объём продаж и средняя цена за последнюю неделю. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
+<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. Потребность считается на всё количество с учётом возврата ресурсов и округляется вверх. Если на складе не хватает — красная «докупить» добавит недостающее на склад. «Скрафтить» списывает компоненты со склада. «Сохранить расчёт» — переносит текущий расчёт во вкладку «Расчеты», где себестоимость обновляется: сперва цены со склада, чего нет — с рынка. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
+</div>
+
+<div id="tabSaved">
+<div id="savedList"></div>
+<p class="hint">Сохранённые расчёты живут отдельно от крафта: в каждой карточке можно менять количество, возврат, налог (премиум), ордер и плату за крафт — всё пересчитывается на лету. Себестоимость обновляется автоматически: сперва берётся цена со склада («Моя цена»), если её нет — минимальная рыночная. Цена продажи — та, что была при сохранении; её можно изменить. Крестик удаляет расчёт. Данные сохраняются автоматически.</p>
 </div>
 
 <div id="pricetip"></div>
@@ -181,6 +198,7 @@ var SERVER_KEY='albion_server_v1';
 var CRAFT_OVER_KEY='albion_craft_over_v1';
 var CRAFT_CFG_KEY='albion_craft_cfg_v1';
 var CRAFT_SALE_KEY='albion_craft_sale_v1';
+var SAVE_KEY='albion_saved_v1';
 var SERVERS={
  east:{name:'Европа',base:'https://east.albion-online-data.com/api/v2/stats/'},
  west:{name:'Америка',base:'https://west.albion-online-data.com/api/v2/stats/'},
@@ -276,8 +294,12 @@ function saveCraftCfg(){try{localStorage.setItem(CRAFT_CFG_KEY,JSON.stringify(cr
 var saleOver={};
 try{var _so=localStorage.getItem(CRAFT_SALE_KEY);saleOver=_so?JSON.parse(_so):{};}catch(e){saleOver={};}
 function saveSaleOver(){try{localStorage.setItem(CRAFT_SALE_KEY,JSON.stringify(saleOver));}catch(e){}}
+var savedCalcs=[];
+function loadSaved(){try{var r=localStorage.getItem(SAVE_KEY);savedCalcs=r?JSON.parse(r):[];}catch(e){savedCalcs=[];}if(!Array.isArray(savedCalcs))savedCalcs=[];}
+function saveSaved(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(savedCalcs));}catch(e){}}
 var craftPrices={},craftPricesTs=0,craftLoading=false,craftCbs=[];
 var craftHist={},craftHistTs=0,craftHistLoading=false,craftHistCbs=[];
+var savedPricesTs=0,savedPricesLoading=false,savedPricesCbs=[];
 
 function $(s){return document.querySelector(s);}
 function iconUrl(id,size){return RENDER+encodeURIComponent(id)+'.png?size='+(size||64);}
@@ -933,12 +955,202 @@ function fetchCraftPrices(force,cb){
     if(s>0)map[r.item_id].bmSell=s;
    }
   }
-  craftPrices=map;
+  for(var k in map){
+   var ex=craftPrices[k];
+   if(!ex)ex=craftPrices[k]={sell:0,sellCity:'',buy:0,buyCity:'',bmBuy:0,bmSell:0};
+   if(map[k].sell>0&&(ex.sell===0||map[k].sell<ex.sell)){ex.sell=map[k].sell;ex.sellCity=map[k].sellCity;}
+   if(map[k].buy>0&&(ex.buy===0||map[k].buy>ex.buy)){ex.buy=map[k].buy;ex.buyCity=map[k].buyCity;}
+   if(map[k].bmBuy>0)ex.bmBuy=map[k].bmBuy;
+   if(map[k].bmSell>0)ex.bmSell=map[k].bmSell;
+  }
  }).catch(function(){}).then(done);
 }
 function runCraftCbs(){
  var cbs=craftCbs;craftCbs=[];
  for(var i=0;i<cbs.length;i++)try{cbs[i]();}catch(e){}
+}
+function savedIdsList(){
+ var ids=[],seen={};
+ savedCalcs.forEach(function(sc){
+  var pid=buildEnchId(sc.base,sc.ench);
+  if(!seen[pid]){seen[pid]=1;ids.push(pid);}
+  var rec=recipeFor(sc.base,sc.ench);
+  if(rec)for(var i=0;i<rec.length;i++){
+   var cid=buildEnchId(rec[i].base,rec[i].ench);
+   if(!seen[cid]){seen[cid]=1;ids.push(cid);}
+  }
+ });
+ return ids;
+}
+function savedMissing(){
+ var ids=savedIdsList(),miss=[];
+ for(var i=0;i<ids.length;i++){
+  var p=craftPrices[ids[i]];
+  if(!p||!(p.sell>0||p.buy>0||p.bmBuy>0))miss.push(ids[i]);
+ }
+ return miss;
+}
+function runSavedCbs(){
+ var cbs=savedPricesCbs;savedPricesCbs=[];
+ for(var i=0;i<cbs.length;i++)try{cbs[i]();}catch(e){}
+}
+function fetchSavedPrices(force,cb){
+ if(cb)savedPricesCbs.push(cb);
+ if(savedPricesLoading)return;
+ if(!force&&savedPricesTs&&(Date.now()-savedPricesTs<300000)){runSavedCbs();return;}
+ var miss=savedMissing();
+ if(!miss.length){savedPricesTs=Date.now();runSavedCbs();return;}
+ savedPricesLoading=true;
+ var batches=[];
+ for(var i=0;i<miss.length;i+=20)batches.push(miss.slice(i,i+20));
+ var chain=Promise.resolve();
+ batches.forEach(function(batch){
+  chain=chain.then(function(){
+   var url=pricesApi()+batch.map(function(s){return encodeURIComponent(s);}).join(',')+'?qualities=1';
+   return tryFetch(url,15000).then(function(txt){
+    var data=JSON.parse(txt);
+    for(var i=0;i<(data||[]).length;i++){
+     var r=data[i];
+     if(!r.item_id||!r.city)continue;
+     if(!craftPrices[r.item_id])craftPrices[r.item_id]={sell:0,sellCity:'',buy:0,buyCity:'',bmBuy:0,bmSell:0};
+     var ex=craftPrices[r.item_id];
+     var s=r.sell_price_min||0,b=r.buy_price_max||0;
+     if(s>0&&(ex.sell===0||s<ex.sell)){ex.sell=s;ex.sellCity=r.city;}
+     if(b>0&&(ex.buy===0||b>ex.buy)){ex.buy=b;ex.buyCity=r.city;}
+     if(r.city==='Black Market'){
+      if(b>0)ex.bmBuy=b;
+      if(s>0)ex.bmSell=s;
+     }
+    }
+   }).catch(function(){});
+  });
+ });
+ chain.then(function(){
+  savedPricesTs=Date.now();
+  savedPricesLoading=false;runSavedCbs();
+ });
+}
+function buildSavedCard(sc,idx){
+ var card=document.createElement('div');card.className='sccard';
+ var rec=recipeFor(sc.base,sc.ench);
+ var head=document.createElement('div');head.className='schead';
+ var img=document.createElement('img');img.referrerPolicy='no-referrer';
+ if(rec)applyIcon(img,enchCandidates(sc.base,sc.ench),64);
+ head.appendChild(img);
+ var nm=document.createElement('span');nm.className='scname';nm.textContent=nameFor(sc.base,sc.ench);
+ head.appendChild(nm);
+ var del=document.createElement('button');del.className='scdel';del.textContent='✕';del.title='Удалить расчёт';
+ del.onclick=function(){savedCalcs.splice(idx,1);saveSaved();renderSaved();};
+ head.appendChild(del);
+ card.appendChild(head);
+ if(!rec){
+  var er=document.createElement('div');er.className='crsn';er.textContent='Рецепт не распознан';card.appendChild(er);return card;
+ }
+ function row(labelText){
+  var r=document.createElement('div');r.className='scrow';
+  var l=document.createElement('span');l.className='lbl';l.textContent=labelText;
+  r.appendChild(l);card.appendChild(r);return r;
+ }
+ var rq=row('Количество:');
+ var qin=document.createElement('input');qin.type='number';qin.min='1';qin.value=sc.qty;
+ qin.onchange=function(){var v=Math.max(1,parseInt(qin.value,10)||1);sc.qty=v;saveSaved();renderSaved();};
+ rq.appendChild(qin);
+ var rrq=row('Возврат ресурсов:');
+ var sel=document.createElement('select');
+ for(var i=0;i<RR_OPTS.length;i++){
+  var op=document.createElement('option');op.value=RR_OPTS[i].v;op.textContent=RR_OPTS[i].label;sel.appendChild(op);
+ }
+ sel.value=String(sc.rr);
+ sel.onchange=function(){sc.rr=parseFloat(sel.value)||0;saveSaved();renderSaved();};
+ rrq.appendChild(sel);
+ var cr=row('');
+ var lp=document.createElement('label');
+ var cp=document.createElement('input');cp.type='checkbox';cp.checked=!!sc.prem;
+ cp.onchange=function(){sc.prem=cp.checked;saveSaved();renderSaved();};
+ lp.appendChild(cp);lp.appendChild(document.createTextNode(' Премиум (налог 4%)'));cr.appendChild(lp);
+ var lo=document.createElement('label');
+ var co=document.createElement('input');co.type='checkbox';co.checked=!!sc.order;
+ co.onchange=function(){sc.order=co.checked;saveSaved();renderSaved();};
+ lo.appendChild(co);lo.appendChild(document.createTextNode(' Продажа ордером (−2,5%)'));cr.appendChild(lo);
+ var fq=row('Плата за крафт, серебро за 1 шт:');
+ var fin=document.createElement('input');fin.type='number';fin.min='0';fin.value=sc.fee||0;
+ fin.onchange=function(){var v=parseFloat(fin.value);sc.fee=(isNaN(v)||v<0)?0:v;saveSaved();renderSaved();};
+ fq.appendChild(fin);
+ var total=0,anyPrice=false,allPriced=true;
+ for(var j=0;j<rec.length;j++){
+  var cid=buildEnchId(rec[j].base,rec[j].ench);
+  var need=needOf(rec[j],sc.qty,sc.rr);
+  var pr=craftPriceFor(cid,rec[j].base,rec[j].ench);
+  if(pr.p!=null){total+=need*pr.p;anyPrice=true;}
+  else allPriced=false;
+ }
+ var unit=sc.qty?total/sc.qty:0;
+ var costU=unit+(sc.fee||0);
+ var cq=row('Себестоимость 1 шт (ресурсы):');
+ var cv=document.createElement('b');cv.textContent=anyPrice?fmtNum(unit):'—';cq.appendChild(cv);
+ if(!allPriced){var ws=document.createElement('span');ws.className='mytotal';ws.textContent=' (не все цены известны)';cq.appendChild(ws);}
+ var fq2=row('Полная себестоимость 1 шт:');
+ var fv2=document.createElement('b');fv2.textContent=anyPrice?fmtNum(costU):'—';fq2.appendChild(fv2);
+ var sq=row('Цена продажи:');
+ var sinp=document.createElement('input');sinp.type='number';sinp.min='0';sinp.step='0.01';
+ if(sc.sale!=null)sinp.value=sc.sale;else sinp.placeholder='введите цену';
+ sinp.onchange=function(){
+  var v=parseFloat(sinp.value);
+  if(isNaN(v)||v<0)sc.sale=null;else sc.sale=v;
+  saveSaved();renderSaved();
+ };
+ sq.appendChild(sinp);
+ if(sc.sale==null){
+  var bmAvg=craftBmAvg(buildEnchId(sc.base,sc.ench));
+  var hs=document.createElement('span');hs.className='mytotal';
+  hs.textContent='нет цены — введите свою'+(bmAvg>0?' (ср. за нед.: '+fmtNum(bmAvg)+')':'');
+  sq.appendChild(hs);
+ }
+ var pid=buildEnchId(sc.base,sc.ench);
+ var tax=sc.prem?0.04:0.08;
+ if(sc.sale!=null&&anyPrice){
+  var rev=sc.sale*(1-tax)*(sc.order?0.975:1);
+  var profit=rev-costU;
+  var prq=row('Выручка за 1 шт:');
+  var pv=document.createElement('b');pv.textContent=fmtNum(rev);prq.appendChild(pv);
+  var pq=row('Прибыль за 1 шт:');
+  var ps=document.createElement('span');ps.className=profit>=0?'crsp':'crsn';ps.textContent=fmtNum(profit);pq.appendChild(ps);
+  var tq=row('Прибыль за '+fmtNum(sc.qty)+' шт:');
+  var ts=document.createElement('span');ts.className=profit>=0?'crsp':'crsn';ts.textContent=fmtNum(profit*sc.qty);tq.appendChild(ts);
+ }else if(sc.sale==null){
+  var wq=row('Выручка:');
+  var ws2=document.createElement('span');ws2.className='mytotal';ws2.textContent='цена не задана';wq.appendChild(ws2);
+ }
+ return card;
+}
+function renderSaved(){
+ var box=$('#savedList');
+ if(!savedCalcs.length){
+  box.innerHTML='<div class="empty">Нет сохранённых расчётов. Настройте крафт во вкладке «Крафт» и нажмите «Сохранить расчёт».</div>';
+  return;
+ }
+ var miss=savedMissing();
+ if(miss.length&&!savedPricesLoading)fetchSavedPrices(false,renderSaved);
+ box.innerHTML='';
+ for(var i=0;i<savedCalcs.length;i++)box.appendChild(buildSavedCard(savedCalcs[i],i));
+}
+function saveCurrentCalc(){
+ if(!state.csel||!state.csel.base){alert('Сначала выберите предмет для крафта');return;}
+ var rec=recipeFor(state.csel.base,state.csel.ench);
+ if(!rec){alert('Рецепт не распознан — нечего сохранять');return;}
+ var pid=buildEnchId(state.csel.base,state.csel.ench);
+ var pf=craftPrices[pid];
+ var bmBuy=pf&&pf.bmBuy>0?pf.bmBuy:0;
+ var sp=saleOver[pid]!=null&&!isNaN(parseFloat(saleOver[pid]))?parseFloat(saleOver[pid]):(bmBuy>0?bmBuy:null);
+ savedCalcs.push({
+  base:state.csel.base,ench:state.csel.ench,
+  qty:Math.max(1,parseInt($('#craftQty').value,10)||1),
+  rr:parseFloat($('#craftRR').value)||0,
+  prem:!!craftCfg.prem,order:!!craftCfg.order,
+  fee:craftCfg.fee||0,
+  sale:sp
+ });
+ saveSaved();switchTab('saved');renderSaved();
 }
 function renderCraft(){
  var res=$('#craftRes'),body=$('#craftBody'),foot=$('#craftFoot');
@@ -999,7 +1211,7 @@ function renderCraft(){
    var v=parseFloat(inp.value);
    if(isNaN(v)||v<0){delete craftOver[cid];inp.value=pr.p!=null?pr.p:'';}
    else craftOver[cid]=v;
-   saveCraftOver();renderCraft();
+   saveCraftOver();renderCraft();renderSaved();
   };
   td3.appendChild(inp);
   tr.appendChild(td3);
@@ -1028,7 +1240,7 @@ function renderCraft(){
  html+='<div class="crsrow">Себестоимость 1 шт (ресурсы): <b>'+fmtNum(unit)+'</b></div>';
  if(feeU>0)html+='<div class="crsrow">Плата за крафт на 1 шт: <b>'+fmtNum(feeU)+'</b></div>';
  html+='<div class="crsrow">Полная себестоимость 1 шт: <b>'+fmtNum(costU)+'</b></div>';
- html+='<div class="crsrow"><button id="craftBtn" class="cbtn">Скрафтить</button>'+(canCraft?'':' <span class="crsn">не хватает компонентов</span>')+'</div>';
+ html+='<div class="crsrow"><button id="craftBtn" class="cbtn">Скрафтить</button><button id="saveCalcBtn" class="cbtn2">Сохранить расчёт</button>'+(canCraft?'':' <span class="crsn">не хватает компонентов</span>')+'</div>';
  var pf=craftPrices[pid];
  var bmBuy=pf&&pf.bmBuy>0?pf.bmBuy:0;
  var salePrice=saleOver[pid]!=null&&!isNaN(parseFloat(saleOver[pid]))?parseFloat(saleOver[pid]):null;
@@ -1068,8 +1280,10 @@ function renderCraft(){
    var cid=buildEnchId(rec[i].base,rec[i].ench);
    subFromInvById(cid,needOf(rec[i],qty,rr));
   }
-  saveInv();renderInv();renderCraft();
+  saveInv();renderInv();renderCraft();renderSaved();
  };
+ var sb=document.getElementById('saveCalcBtn');
+ if(sb)sb.onclick=saveCurrentCalc;
 }
 function initCraftUI(){
  var rr=$('#craftRR');
@@ -1168,7 +1382,7 @@ function renderInv(){
   tr.appendChild(td4);
   var td5=document.createElement('td');
   var dl=document.createElement('button');dl.className='del';dl.textContent='✕';dl.title='Удалить';
-  dl.onclick=function(){inv=inv.filter(function(y){return y!==x;});saveInv();renderInv();};
+  dl.onclick=function(){inv=inv.filter(function(y){return y!==x;});saveInv();renderInv();renderSaved();};
   td5.appendChild(dl);
   tr.appendChild(td5);
   body.appendChild(tr);
@@ -1181,6 +1395,14 @@ function renderInv(){
   var c3=document.createElement('td');fr.appendChild(c3);
   foot.appendChild(fr);
  }
+}
+function switchTab(t){
+ var map={inv:[$('#tabInv'),$('#tabInvBtn')],craft:[$('#tabCraft'),$('#tabCraftBtn')],saved:[$('#tabSaved'),$('#tabSavedBtn')]};
+ for(var k in map){
+  map[k][0].style.display=(k===t)?'':'none';
+  if(k===t)map[k][1].classList.add('active');else map[k][1].classList.remove('active');
+ }
+ if(t==='saved')renderSaved();
 }
 
 $('#search').addEventListener('input',function(){renderSug();});
@@ -1215,21 +1437,23 @@ $('#serverSel').addEventListener('change',function(){
  curServer=$('#serverSel').value;
  try{localStorage.setItem(SERVER_KEY,curServer);}catch(e){}
  state.prices={};state.pricesTs=0;state.history={};state.historyTs=0;
- craftPrices={};craftPricesTs=0;craftHist={};craftHistTs=0;
+ craftPrices={};craftPricesTs=0;craftHist={};craftHistTs=0;savedPricesTs=0;
  if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);
- renderCraft();
+ renderCraft();renderSaved();
 });
 $('#refreshBtn').addEventListener('click',function(){
  try{
   console.log('Попытка обновить цены');
   var rerender=function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);};
   fetchPrices(true,rerender);fetchHistory(true,rerender);
+  fetchSavedPrices(true,renderSaved);
  }catch(error){
   console.error('Ошибка при обновлении:',error);
  }
 });
-$('#tabInvBtn').addEventListener('click',function(){$('#tabInv').style.display='';$('#tabCraft').style.display='none';$('#tabInvBtn').classList.add('active');$('#tabCraftBtn').classList.remove('active');});
-$('#tabCraftBtn').addEventListener('click',function(){$('#tabInv').style.display='none';$('#tabCraft').style.display='block';$('#tabCraftBtn').classList.add('active');$('#tabInvBtn').classList.remove('active');});
+$('#tabInvBtn').addEventListener('click',function(){switchTab('inv');});
+$('#tabCraftBtn').addEventListener('click',function(){switchTab('craft');});
+$('#tabSavedBtn').addEventListener('click',function(){switchTab('saved');});
 $('#checkBtn').addEventListener('click',function(){state.catalog='loading';loadCatalog();});
 
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
@@ -1243,8 +1467,8 @@ $('#installBtn').addEventListener('click',function(){
  if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;$('#installBtn').style.display='none';}
 });
 
-loadInv();renderInv();
-initCraftUI();renderCraft();
+loadInv();loadSaved();renderInv();
+initCraftUI();renderCraft();renderSaved();
 if(!loadCache())loadCatalog();
 setInterval(function(){if(state.catalog==='offline')loadCatalog();},90000);
 })();
