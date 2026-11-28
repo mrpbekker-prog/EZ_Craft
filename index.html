@@ -159,7 +159,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <tbody id="craftBody"></tbody>
 <tfoot id="craftFoot"></tfoot>
 </table>
-<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Выручка — лучший ордер покупки минус налог (4%, с премиумом 2%). Плата за крафт вписывается с окна станции: если там сумма за партию — раздели на число единиц готового предмета.</p>
+<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира (и зачарования). Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Выручка — лучший ордер покупки минус налог (4%, с премиумом 2%). Плата за крафт вписывается с окна станции: если там сумма за партию — раздели на число единиц готового предмета.</p>
 </div>
 
 <div id="pricetip"></div>
@@ -213,6 +213,7 @@ var OFFLINE=[
 
 var RES_SET={ORE:1,WOOD:1,HIDE:1,FIBER:1,ROCK:1};
 var MAT_SET={CLOTH:1,LEATHER:1,METALBAR:1,PLANKS:1,STONEBLOCK:1};
+var FACT_RE=/(?:_(HELL|UNDEAD|AVALON|MORGANA|KEEPER))$/;
 var catalog=[], fullMap={};
 var state={filter:'all', selected:null, catalog:'loading', hl:-1, results:[], prices:{}, pricesTs:0, pricesLoading:false, history:{}, historyTs:0, historyLoading:false, tip:{id:null,kind:null,x:0,y:0}, csel:null, chl:-1, cresults:[]};
 var inv=[];
@@ -275,7 +276,7 @@ function classify(rawId){
  if(base.indexOf('_ARTEFACT_')>=0)return 'artefact';
  var m=base.match(/^T([4-8])_([A-Z0-9_]+)$/);
  if(!m)return null;
- var rest=m[2];
+ var rest=m[2].replace(/_SET\d+$/,'').replace(FACT_RE,'');
  if(RES_SET[rest])return 'res';
  if(MAT_SET[rest])return 'mat';
  if(EQ_TPL[rest])return 'gear';
@@ -726,22 +727,31 @@ function recipeFor(base,ench){
  if(!m)return null;
  var tier=parseInt(m[1],10),rest=m[2];
  if(MAT_SET[rest])return refineChain(rest,tier,ench);
+ var fact=null;
+ var fm=rest.match(FACT_RE);
+ if(fm){fact=fm[1];rest=rest.slice(0,rest.length-fm[1].length-1);}
  var ar=rest.replace(/_SET\d+$/,'');
  var tpl=EQ_TPL[ar];
- if(tpl)return [
-  {base:'T'+tier+'_'+tpl.main,ench:ench,qty:tpl.q[0]},
-  {base:'T'+tier+'_'+tpl.sec,ench:ench,qty:tpl.q[1]}
- ];
- if(/^(2H_|MAIN_|OFF_)[A-Z0-9_]*$/.test(rest)){
+ if(tpl){
+  var list=[
+   {base:'T'+tier+'_'+tpl.main,ench:ench,qty:tpl.q[0]},
+   {base:'T'+tier+'_'+tpl.sec,ench:ench,qty:tpl.q[1]}
+  ];
+  if(fact)list.push({base:'T'+tier+'_ARTEFACT_'+ar+'_'+fact,ench:ench,qty:1});
+  return list;
+ }
+ if(/^(2H_|MAIN_|OFF_|TOOL_)[A-Z0-9_]*$/.test(rest)){
   var res=wpnRes(rest);
   if(!res&&/^OFF_/.test(rest))res=['PLANKS','CLOTH'];
   if(!res)return null;
   var big=/^2H_/.test(rest)||/QUARTERSTAFF|GAUNTLET/.test(rest);
   var q=big?[32,16]:[16,8];
-  return [
+  var wlist=[
    {base:'T'+tier+'_'+res[0],ench:ench,qty:q[0]},
    {base:'T'+tier+'_'+res[1],ench:ench,qty:q[1]}
   ];
+  if(fact)wlist.push({base:'T'+tier+'_ARTEFACT_'+ar+'_'+fact,ench:ench,qty:1});
+  return wlist;
  }
  return null;
 }
