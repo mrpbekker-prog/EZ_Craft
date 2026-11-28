@@ -132,6 +132,8 @@ var OFFLINE=[
  {id:'T8_ARTEFACT_2H_HOLYSTAFF_HELL',ru:'Артефакт: 2h holystaff — ад (T8)',cat:'artefact',tier:'T8'}
 ];
 
+var RES_SET={ORE:1,WOOD:1,HIDE:1,FIBER:1,ROCK:1};
+var MAT_SET={CLOTH:1,LEATHER:1,METALBAR:1,PLANKS:1,STONEBLOCK:1};
 var catalog=[], fullMap={}, state={filter:'all', selected:null, catalog:'loading', hl:-1, results:[]};
 var inv=[];
 
@@ -141,15 +143,16 @@ function stripEnch(id){return id.split('@')[0];}
 function classify(rawId){
  var base=stripEnch(rawId);
  if(!/^T[4-8]_/.test(base))return null;
- if(/_(RUNE|SOUL|RELIC)_/.test(base)||/_(RUNE|SOUL|RELIC)$/.test(base))return null;
  if(base.indexOf('_ARTEFACT_')>=0)return 'artefact';
- if(/_(ORE|WOOD|HIDE|FIBER|ROCK)/.test(base))return 'res';
- if(/_(CLOTH|LEATHER|METALBAR|PLANKS|STONEBLOCK)$/.test(base))return 'mat';
+ var m=base.match(/^T([4-8])_([A-Z]+)$/);
+ if(!m)return null;
+ if(RES_SET[m[2]])return 'res';
+ if(MAT_SET[m[2]])return 'mat';
  return null;
 }
 function tierOf(base){var m=base.match(/^T([4-8])/);return m?'T'+m[1]:'';}
 function buildEnchId(base,ench){return ench>0? base+'_LEVEL'+ench+'@'+ench : base;}
-function nameFor(base,ench,cat){
+function nameFor(base,ench){
  var full=buildEnchId(base,ench);
  if(fullMap[full]&&(fullMap[full].ru||fullMap[full].en))return fullMap[full].ru||fullMap[full].en;
  var b=byIdLookup(base);
@@ -230,17 +233,6 @@ function useOffline(){
  state.catalog='offline';catalog=[];
  for(var i=0;i<OFFLINE.length;i++){var o=OFFLINE[i];catalog.push({id:o.id,ru:o.ru,en:null,cat:o.cat,tier:o.tier});}
  setStatus('offline');renderInv();
- validateOffline();
-}
-function validateOffline(){
- OFFLINE.forEach(function(o){
-  var img=new Image();img.referrerPolicy='no-referrer';
-  var done=false;
-  var to=setTimeout(function(){if(!done){done=true;o._ok=false;}},8000);
-  img.onload=function(){if(!done){done=true;clearTimeout(to);o._ok=true;}};
-  img.onerror=function(){if(!done){done=true;clearTimeout(to);o._ok=false;}};
-  img.src=iconUrl(o.id,64);
- });
 }
 var loadBusy=false;
 function loadCatalog(){
@@ -273,7 +265,6 @@ function search(q){
  for(var i=0;i<catalog.length;i++){
   var it=catalog[i];
   if(state.filter!=='all'&&it.cat!==state.filter)continue;
-  if(OFFLINE._okMap&&OFFLINE._okMap[it.id]===false)continue;
   var ru=(it.ru||'').toLowerCase(), en=(it.en||'').toLowerCase();
   if(!q||ru.indexOf(q)>=0||en.indexOf(q)>=0||it.id.toLowerCase().indexOf(q)>=0)res.push(it);
  }
@@ -289,7 +280,6 @@ function renderSug(){
  var html='';
  for(var i=0;i<state.results.length;i++){
   var it=state.results[i];
-  if(it._ok===false)continue;
   var nm=it.ru||it.en||it.id;
   var img=iconUrl(it.id,64);
   html+='<div class="sugrow'+(i===state.hl?' hl':'')+'" data-i="'+i+'"><img src="'+img+'" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.visibility=\'hidden\'"><span class="sugname"></span><span class="sugtier">'+(it.tier||'')+'</span></div>';
@@ -318,7 +308,7 @@ function updatePreview(){
  var ench=state.selected.cat==='artefact'?0:parseInt($('#ench').value,10);
  var base=state.selected.id;
  var id=buildEnchId(base,ench);
- var nm=nameFor(base,ench,0);
+ var nm=nameFor(base,ench);
  $('#pvimg').src=iconUrl(id,128);
  $('#pvimg').referrerPolicy='no-referrer';
  $('#pvname').textContent=nm;
@@ -344,7 +334,7 @@ function addToInv(){
  var found=null;
  for(var i=0;i<inv.length;i++)if(inv[i].id===id){found=inv[i];break;}
  if(found)found.qty+=qty;
- else inv.push({id:id,base:base,cat:it.cat,tier:it.tier||tierOf(base),ench:ench,qty:qty,name:nameFor(base,ench,0)});
+ else inv.push({id:id,base:base,cat:it.cat,tier:it.tier||tierOf(base),ench:ench,qty:qty,name:nameFor(base,ench)});
  saveInv();renderInv();
 }
 function renderInv(){
