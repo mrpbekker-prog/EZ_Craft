@@ -270,6 +270,22 @@ var craftPrices={},craftPricesTs=0,craftLoading=false,craftCbs=[];
 function $(s){return document.querySelector(s);}
 function iconUrl(id,size){return RENDER+encodeURIComponent(id)+'.png?size='+(size||64);}
 function stripEnch(id){return id.split('@')[0];}
+function enchCandidates(base,ench){
+ var list=[];
+ if(ench>0){list.push(buildEnchId(base,ench));list.push(base+'@'+ench);}
+ list.push(base);
+ return list;
+}
+function applyIcon(img,cands,size,cb){
+ img.setAttribute('data-size',size);
+ var i=0;
+ img.onerror=function(){
+  i++;
+  if(i<cands.length){img.src=iconUrl(cands[i],size);if(cb)cb(i);}
+  else{img.onerror=null;img.style.visibility='hidden';}
+ };
+ img.src=iconUrl(cands[0],size);
+}
 function classify(rawId){
  var base=stripEnch(rawId);
  if(!/^T[4-8]_/.test(base))return null;
@@ -487,8 +503,8 @@ function updatePreview(){
  var ench=state.selected.cat==='artefact'?0:parseInt($('#ench').value,10);
  var base=state.selected.id;
  var id=buildEnchId(base,ench);
- $('#pvimg').src=iconUrl(id,128);
  $('#pvimg').referrerPolicy='no-referrer';
+ applyIcon($('#pvimg'),enchCandidates(base,ench),128);
  $('#pvname').textContent=nameFor(base,ench);
  $('#pvmeta').textContent=(state.selected.tier||'')+' · Зачарование: '+ench;
  pv.style.display='flex';
@@ -506,12 +522,15 @@ function updateCraftPreview(){
  if(!state.csel){pv.style.display='none';return;}
  var ench=state.csel.ench;
  var id=buildEnchId(state.csel.base,ench);
- $('#cimg').src=iconUrl(id,128);
  $('#cimg').referrerPolicy='no-referrer';
+ applyIcon($('#cimg'),enchCandidates(state.csel.base,ench),128,function(step){
+  if(step===2)$('#cmeta').textContent=(state.csel.tier||'')+' · Зачарование: '+ench+' (зачарованного вида нет — обычная картинка)';
+ });
  $('#cname').textContent=nameFor(state.csel.base,ench);
  $('#cmeta').textContent=(state.csel.tier||'')+' · Зачарование: '+ench;
  pv.style.display='flex';
 }
+function selectCraft(it){}
 
 function loadInv(){
  try{var raw=localStorage.getItem(INV_KEY);inv=raw?JSON.parse(raw):[];}catch(e){inv=[];}
@@ -761,6 +780,10 @@ function craftPriceFor(cid,cbid,ench){
  if(invP!=null)return {p:invP,src:'со склада'};
  var f=craftPrices[cid];
  if(f&&f.sell>0)return {p:f.sell,src:'рынок: '+cityName(f.sellCity)};
+ if(cbid&&cbid.indexOf('_ARTEFACT_')>=0){
+  var f0=craftPrices[cbid];
+  if(f0&&f0.sell>0)return {p:f0.sell,src:'рынок: '+cityName(f0.sellCity)+' (обычный артефакт)'};
+ }
  return {p:null,src:''};
 }
 function fetchCraftPrices(force,cb){
@@ -776,6 +799,10 @@ function fetchCraftPrices(force,cb){
   if(rec)for(var i=0;i<rec.length;i++){
    var cid=buildEnchId(rec[i].base,rec[i].ench);
    if(ids.indexOf(cid)<0)ids.push(cid);
+   if(rec[i].base.indexOf('_ARTEFACT_')>=0&&rec[i].ench>0){
+    var pid0=buildEnchId(rec[i].base,0);
+    if(ids.indexOf(pid0)<0)ids.push(pid0);
+   }
   }
  }
  function done(){
@@ -827,8 +854,8 @@ function renderCraft(){
   var pr=craftPriceFor(cid,c.base,c.ench);
   var tr=document.createElement('tr');
   var td1=document.createElement('td');
-  var img=document.createElement('img');img.src=iconUrl(cid,64);img.referrerPolicy='no-referrer';img.loading='lazy';
-  img.onerror=function(){var ph=document.createElement('span');ph.textContent='□';img.replaceWith(ph);};
+  var img=document.createElement('img');img.referrerPolicy='no-referrer';img.loading='lazy';
+  applyIcon(img,enchCandidates(c.base,c.ench),64);
   td1.appendChild(img);
   var nm=document.createElement('span');nm.textContent=nameFor(c.base,c.ench);td1.appendChild(nm);
   if(pr.src){var sc=document.createElement('div');sc.className='mytotal';sc.textContent=pr.src;td1.appendChild(sc);}
@@ -933,8 +960,8 @@ function renderInv(){
  for(var i=0;i<rows.length;i++){(function(x){
   var tr=document.createElement('tr');
   var td1=document.createElement('td');
-  var img=document.createElement('img');img.src=iconUrl(x.id,64);img.referrerPolicy='no-referrer';img.loading='lazy';
-  img.onerror=function(){var ph=document.createElement('span');ph.textContent='□';img.replaceWith(ph);};
+  var img=document.createElement('img');img.referrerPolicy='no-referrer';img.loading='lazy';
+  applyIcon(img,enchCandidates(x.base||stripEnch(x.id),x.ench),64);
   td1.appendChild(img);
   var nm=document.createElement('span');nm.textContent=x.name;td1.appendChild(nm);
   if(x.ench>0){var b=document.createElement('span');b.className='enchbadge e'+x.ench;b.textContent='@'+x.ench;td1.appendChild(b);}
