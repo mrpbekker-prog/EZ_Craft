@@ -530,7 +530,7 @@ function updateCraftPreview(){
  $('#cmeta').textContent=(state.csel.tier||'')+' · Зачарование: '+ench;
  pv.style.display='flex';
 }
-function selectCraft(it){}
+
 
 function loadInv(){
  try{var raw=localStorage.getItem(INV_KEY);inv=raw?JSON.parse(raw):[];}catch(e){inv=[];}
