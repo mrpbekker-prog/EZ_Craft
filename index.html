@@ -162,7 +162,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <tbody id="craftBody"></tbody>
 <tfoot id="craftFoot"></tfoot>
 </table>
-<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи по умолчанию — лучший ордер покупки, вписанная сохранится. Рядом с рынком — среднесуточный объём продаж за последнюю неделю (до 100/день — тёплым цветом, рынок жидкий). Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером). Плата за крафт вписывается с окна станции: если там сумма за партию — раздели на число единиц готового предмета.</p>
+<p class="hint">Рецепты — стандартные значения из игры для базовых (не фракционных) предметов. Зачарованный предмет требует зачарованные ресурсы того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. Цены компонентов: минимальная цена продажи по городам; свою можно вписать в любое поле вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи по умолчанию — покупной ордер Чёрного рынка (все готовые предметы продаём там); рядом — среднесуточный объём продаж за последнюю неделю на Чёрном рынке (до 100/день — тёплым цветом, рынок жидкий). Если цены на Чёрном рынке нет — впишите свою в поле «Цена продажи». Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером). Плата за крафт вписывается с окна станции: если там сумма за партию — раздели на число единиц готового предмета.</p>
 </div>
 
 <div id="pricetip"></div>
@@ -723,16 +723,16 @@ function craftVolHtml(pid){
  var isBase=!craftHist[pid]&&!!craftHist[stripEnch(pid)];
  var pf=craftPrices[pid];
  var volTxt='',volCls='crsvol';
- if(pf&&pf.buy>0&&hist[pf.buyCity]&&hist[pf.buyCity].vol>0){
-  if(hist[pf.buyCity].vol<100)volCls+=' crsvolthin';
-  volTxt=' ~'+fmtNum(hist[pf.buyCity].vol)+'/дн за нед.';
- }else if(saleOver[pid]!=null&&!isNaN(parseFloat(saleOver[pid]))){
+ var city='';
+ if(pf&&pf.bmBuy>0){city='Black Market';}
+ else if(saleOver[pid]!=null&&!isNaN(parseFloat(saleOver[pid]))){
   var mv=0,mc='';
   for(var c in hist){if(hist[c].vol>mv){mv=hist[c].vol;mc=c;}}
-  if(mc){
-   if(mv<100)volCls+=' crsvolthin';
-   volTxt=' ~'+fmtNum(mv)+'/дн за нед. ('+cityName(mc)+' — самый ёмкий рынок)';
-  }
+  city=mc;
+ }
+ if(city&&hist[city]&&hist[city].vol>0){
+  if(hist[city].vol<100)volCls+=' crsvolthin';
+  volTxt=' ~'+fmtNum(hist[city].vol)+'/дн за нед.'+(city==='Black Market'?'':' ('+cityName(city)+')');
  }
  if(isBase&&volTxt)volTxt+=' (данные по обычной версии)';
  return volTxt?'<span class="'+volCls+'">'+volTxt+'</span>':'';
@@ -887,10 +887,14 @@ function fetchCraftPrices(force,cb){
   for(var i=0;i<(data||[]).length;i++){
    var r=data[i];
    if(!r.item_id||!r.city)continue;
-   if(!map[r.item_id])map[r.item_id]={sell:0,sellCity:'',buy:0,buyCity:''};
+   if(!map[r.item_id])map[r.item_id]={sell:0,sellCity:'',buy:0,buyCity:'',bmBuy:0,bmSell:0};
    var s=r.sell_price_min||0,b=r.buy_price_max||0;
    if(s>0&&(map[r.item_id].sell===0||s<map[r.item_id].sell)){map[r.item_id].sell=s;map[r.item_id].sellCity=r.city;}
    if(b>0&&b>map[r.item_id].buy){map[r.item_id].buy=b;map[r.item_id].buyCity=r.city;}
+   if(r.city==='Black Market'){
+    if(b>0)map[r.item_id].bmBuy=b;
+    if(s>0)map[r.item_id].bmSell=s;
+   }
   }
   craftPrices=map;
  }).catch(function(){}).then(done);
@@ -968,22 +972,25 @@ function renderCraft(){
  if(feeU>0)html+='<div class="crsrow">Плата за крафт на 1 шт: <b>'+fmtNum(feeU)+'</b></div>';
  html+='<div class="crsrow">Полная себестоимость 1 шт: <b>'+fmtNum(costU)+'</b></div>';
  var pf=craftPrices[pid];
+ var bmBuy=pf&&pf.bmBuy>0?pf.bmBuy:0;
  var salePrice=saleOver[pid]!=null&&!isNaN(parseFloat(saleOver[pid]))?parseFloat(saleOver[pid]):null;
- if(salePrice==null&&pf&&pf.buy>0)salePrice=pf.buy;
- if(salePrice!=null){
-  var revenue=salePrice*(1-taxRate)*(craftCfg.order?(1-0.025):1);
+ if(salePrice==null&&bmBuy>0)salePrice=bmBuy;
+ var revenue=salePrice!=null?salePrice*(1-taxRate)*(craftCfg.order?(1-0.025):1):null;
+ var volHtml=craftVolHtml(pid);
+ if(!volHtml&&!craftHistFresh()&&!craftHistLoading){
+  fetchCraftHistory(false,function(){renderCraft();});
+ }
+ if(revenue!=null){
   var profit=revenue-costU;
   var cls=profit>=0?'crsp':'crsn';
-  var volHtml=craftVolHtml(pid);
-  if(!volHtml&&!craftHistFresh()&&!craftHistLoading){
-   fetchCraftHistory(false,function(){renderCraft();});
-  }
-  html+='<div class="crsrow">Цена продажи: <input type="number" id="salePriceInp" min="0" step="0.01" value="'+salePrice+'"> <span class="mytotal">'+(saleOver[pid]!=null?'своя цена':(pf&&pf.buy>0?'рынок: '+cityName(pf.buyCity):'своё значение'))+'</span>'+(volHtml?' '+volHtml:'')+'</div>';
-  html+='<div class="crsrow">Выручка за 1 шт (налог '+Math.round(taxRate*100)+'%'+(craftCfg.order?', ордер −2,5%':'')+'): <b>'+fmtNum(revenue)+'</b></div>';
+  var srcTxt=saleOver[pid]!=null?'своя цена':(bmBuy>0?'рынок: Чёрный рынок':'своё значение');
+  html+='<div class="crsrow">Цена продажи: <input type="number" id="salePriceInp" min="0" step="0.01" value="'+salePrice+'"> <span class="mytotal">'+srcTxt+'</span>'+(volHtml?' '+volHtml:'')+'</div>';
+  html+='<div class="crsrow">Выручка за 1 шт (Чёрный рынок, налог '+Math.round(taxRate*100)+'%'+(craftCfg.order?', ордер −2,5%':'')+'): <b>'+fmtNum(revenue)+'</b></div>';
   html+='<div class="crsrow '+cls+'">Прибыль за 1 шт: '+fmtNum(profit)+'</div>';
   html+='<div class="crsrow '+cls+'">Общая прибыль за '+fmtNum(qty)+' шт: '+fmtNum(profit*qty)+'</div>';
  }else{
-  html+='<div class="crsrow">Выручка: нет данных о цене продажи (нажмите «Загрузить цены»)</div>';
+  html+='<div class="crsrow">Цена продажи: <input type="number" id="salePriceInp" min="0" step="0.01" placeholder="введите цену"> <span class="mytotal">на Чёрном рынке цен нет — введите свою</span></div>';
+  html+='<div class="crsrow">Выручка: цена не задана</div>';
  }
  res.innerHTML=html;
  var spin=document.getElementById('salePriceInp');
