@@ -411,7 +411,10 @@ function fetchPrices(force,cb){
    if(!map[r.item_id])map[r.item_id]={};
    map[r.item_id][r.city]={city:r.city,sell:r.sell_price_min||0,buy:r.buy_price_max||0,sellDate:r.sell_price_min_date||null,buyDate:r.buy_price_max_date||null};
   }
-  state.prices=map;state.pricesTs=Date.now();
+    var out={};
+  for(var pid in map){out[pid]=[];for(var c in map[pid])out[pid].push(map[pid][c]);}
+  state.prices=out;state.pricesTs=Date.now();
+
  }).catch(function(){state.pricesTs=Date.now();}).then(function(){
   state.pricesLoading=false;runPriceCbs();
  });
