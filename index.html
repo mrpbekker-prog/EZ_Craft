@@ -79,8 +79,10 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 .crsrow{font-size:13px;padding:2px 0}
 .crsp{color:var(--green)}
 .crsn{color:var(--red)}
-.csrcity{color:var(--muted);font-size:11px}
 #tabCraft{display:none}
+.craftset{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:13px;color:var(--muted)}
+.craftset label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.craftset input[type=number]{width:100px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px;font-size:13px}
 </style>
 </head>
 <body>
@@ -135,13 +137,17 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <select id="craftRR"></select>
 <button id="craftLoadBtn">Загрузить цены</button>
 </div>
+<div class="craftset">
+<label><input type="checkbox" id="craftPrem"> Премиум (налог 2% вместо 4%)</label>
+<label>Плата за крафт, серебро за 1 шт: <input type="number" id="craftFee" min="0" step="1" value="0"></label>
+</div>
 <div id="craftRes"></div>
 <table id="craftTable">
 <thead><tr><th>Компонент</th><th>Кол-во</th><th>Цена за шт</th><th>Сумма</th></tr></thead>
 <tbody id="craftBody"></tbody>
 <tfoot id="craftFoot"></tfoot>
 </table>
-<p class="hint">Цены компонентов берутся как минимальная цена продажи по городам (качество обычное). Свою цену можно вписать в поле — она сохранится. Если компонент есть на складе с «Моей ценой», используется она. Выручка считается по лучшему ордеру покупки (мгновенная продажа) — это консервативная оценка: продажа ордером обычно даёт больше. Кол-во учитывает возврат ресурсов.</p>
+<p class="hint">Цены компонентов — минимальная цена продажи по городам (качество обычное), свою можно вписать вручную, она сохранится; если компонент есть на складе с «Моей ценой» — берётся она. Кол-во учитывает возврат ресурсов. Выручка считается по лучшему ордеру покупки за вычетом налога продажи (4%, с премиумом 2%) — это консервативная оценка: свой ордер даст больше, но там ещё спишется плата за размещение (1,5%). Плата за крафт берётся с окна станции в игре: если там указана сумма за партию — раздели на количество единиц готового материала.</p>
 </div>
 
 <div id="pricetip"></div>
@@ -154,6 +160,7 @@ var CACHE_KEY='albion_cat_v3';
 var INV_KEY='albion_inv_v1';
 var SERVER_KEY='albion_server_v1';
 var CRAFT_OVER_KEY='albion_craft_over_v1';
+var CRAFT_CFG_KEY='albion_craft_cfg_v1';
 var SERVERS={
  east:{name:'Европа',base:'https://east.albion-online-data.com/api/v2/stats/'},
  west:{name:'Америка',base:'https://west.albion-online-data.com/api/v2/stats/'},
@@ -177,7 +184,7 @@ var OFFLINE=[
  {id:'T4_WOOD',ru:'Древесина (T4)',cat:'res',tier:'T4'},{id:'T5_WOOD',ru:'Древесина (T5)',cat:'res',tier:'T5'},{id:'T6_WOOD',ru:'Древесина (T6)',cat:'res',tier:'T6'},{id:'T7_WOOD',ru:'Древесина (T7)',cat:'res',tier:'T7'},{id:'T8_WOOD',ru:'Древесина (T8)',cat:'res',tier:'T8'},
  {id:'T4_HIDE',ru:'Шкуры (T4)',cat:'res',tier:'T4'},{id:'T5_HIDE',ru:'Шкуры (T5)',cat:'res',tier:'T5'},{id:'T6_HIDE',ru:'Шкуры (T6)',cat:'res',tier:'T6'},{id:'T7_HIDE',ru:'Шкуры (T7)',cat:'res',tier:'T7'},{id:'T8_HIDE',ru:'Шкуры (T8)',cat:'res',tier:'T8'},
  {id:'T4_FIBER',ru:'Волокно (T4)',cat:'res',tier:'T4'},{id:'T5_FIBER',ru:'Волокно (T5)',cat:'res',tier:'T5'},{id:'T6_FIBER',ru:'Волокно (T6)',cat:'res',tier:'T6'},{id:'T7_FIBER',ru:'Волокно (T7)',cat:'res',tier:'T7'},{id:'T8_FIBER',ru:'Волокно (T8)',cat:'res',tier:'T8'},
- {id:'T4_ROCK',ru:'Камень (T4)',cat:'res',tier:'T4'},{id:'T5_ROCK',ru:'Камень (T5)',cat:'res',tier:'T5'},{id:'T6_ROCK',ru:'Камень (T6)',cat:'res',tier:'T6'},{id:'T7_ROCK',ru:'Камень (T7)',cat:'res',tier:'T7'},{id:'T8_ROCK',cat:'res',ru:'Камень (T8)',tier:'T8'},
+ {id:'T4_ROCK',ru:'Камень (T4)',cat:'res',tier:'T4'},{id:'T5_ROCK',ru:'Камень (T5)',cat:'res',tier:'T5'},{id:'T6_ROCK',ru:'Камень (T6)',cat:'res',tier:'T6'},{id:'T7_ROCK',ru:'Камень (T7)',cat:'res',tier:'T7'},{id:'T8_ROCK',ru:'Камень (T8)',cat:'res',tier:'T8'},
  {id:'T4_CLOTH',ru:'Ткань (T4)',cat:'mat',tier:'T4'},{id:'T5_CLOTH',ru:'Ткань (T5)',cat:'mat',tier:'T5'},{id:'T6_CLOTH',ru:'Ткань (T6)',cat:'mat',tier:'T6'},{id:'T7_CLOTH',ru:'Ткань (T7)',cat:'mat',tier:'T7'},{id:'T8_CLOTH',ru:'Ткань (T8)',cat:'mat',tier:'T8'},
  {id:'T4_LEATHER',ru:'Кожа (T4)',cat:'mat',tier:'T4'},{id:'T5_LEATHER',ru:'Кожа (T5)',cat:'mat',tier:'T5'},{id:'T6_LEATHER',ru:'Кожа (T6)',cat:'mat',tier:'T6'},{id:'T7_LEATHER',ru:'Кожа (T7)',cat:'mat',tier:'T7'},{id:'T8_LEATHER',ru:'Кожа (T8)',cat:'mat',tier:'T8'},
  {id:'T4_METALBAR',ru:'Металлический слиток (T4)',cat:'mat',tier:'T4'},{id:'T5_METALBAR',ru:'Металлический слиток (T5)',cat:'mat',tier:'T5'},{id:'T6_METALBAR',ru:'Металлический слиток (T6)',cat:'mat',tier:'T6'},{id:'T7_METALBAR',ru:'Металлический слиток (T7)',cat:'mat',tier:'T7'},{id:'T8_METALBAR',ru:'Металлический слиток (T8)',cat:'mat',tier:'T8'},
@@ -199,6 +206,7 @@ var state={filter:'all', selected:null, catalog:'loading', hl:-1, results:[], pr
 var inv=[];
 
 var RAW_RU={FIBER:'Волокно',HIDE:'Шкуры',ORE:'Руда',WOOD:'Древесина',ROCK:'Камень'};
+var MAT_RU={CLOTH:'Ткань',LEATHER:'Кожа',METALBAR:'Металлический слиток',PLANKS:'Доски',STONEBLOCK:'Каменный блок'};
 var MAT_TYPES=[{k:'CLOTH',ru:'Ткань'},{k:'LEATHER',ru:'Кожа'},{k:'METALBAR',ru:'Металлический слиток'},{k:'PLANKS',ru:'Доски'},{k:'STONEBLOCK',ru:'Каменный блок'}];
 var RAW_BY_MAT={CLOTH:'FIBER',LEATHER:'HIDE',METALBAR:'ORE',PLANKS:'WOOD',STONEBLOCK:'ROCK'};
 var RR_OPTS=[
@@ -210,6 +218,9 @@ var RR_OPTS=[
 var craftOver={};
 try{var _co=localStorage.getItem(CRAFT_OVER_KEY);craftOver=_co?JSON.parse(_co):{};}catch(e){craftOver={};}
 function saveCraftOver(){try{localStorage.setItem(CRAFT_OVER_KEY,JSON.stringify(craftOver));}catch(e){}}
+var craftCfg={prem:false,fee:0};
+try{var _cc=localStorage.getItem(CRAFT_CFG_KEY);if(_cc){var p=JSON.parse(_cc);if(p&&typeof p==='object'){if(p.prem===true)craftCfg.prem=true;var fv=parseFloat(p.fee);if(!isNaN(fv)&&fv>=0)craftCfg.fee=fv;}}}catch(e){}
+function saveCraftCfg(){try{localStorage.setItem(CRAFT_CFG_KEY,JSON.stringify(craftCfg));}catch(e){}}
 var craftPrices={},craftPricesTs=0,craftLoading=false,craftCbs=[];
 
 function $(s){return document.querySelector(s);}
@@ -659,6 +670,8 @@ function renderCraft(){
  var prod=parseCraftProd($('#craftProd').value);
  var qty=Math.max(1,parseInt($('#craftQty').value,10)||1);
  var rr=parseFloat($('#craftRR').value)||0;
+ var feeU=craftCfg.fee||0;
+ var taxRate=craftCfg.prem?0.02:0.04;
  var comps=craftComponents(prod.mat,prod.tier);
  var prodId='T'+prod.tier+'_'+prod.mat;
  var prodName=MAT_RU[prod.mat]+' (T'+prod.tier+')';
@@ -674,7 +687,7 @@ function renderCraft(){
   img.onerror=function(){var ph=document.createElement('span');ph.textContent='□';img.replaceWith(ph);};
   td1.appendChild(img);
   var nm=document.createElement('span');nm.textContent=c.name;td1.appendChild(nm);
-  if(pr.src)  {var sc=document.createElement('div');sc.className='mytotal';sc.textContent=pr.src;td1.appendChild(sc);}
+  if(pr.src){var sc=document.createElement('div');sc.className='mytotal';sc.textContent=pr.src;td1.appendChild(sc);}
   tr.appendChild(td1);
   var td2=document.createElement('td');td2.textContent=fmtQty(eff);tr.appendChild(td2);
   var td3=document.createElement('td');
@@ -708,13 +721,17 @@ function renderCraft(){
 
  var res=$('#craftRes');
  var unit=qty?total/qty:0;
+ var costU=unit+feeU;
  var html='<div class="crstitle">'+prodName+' × '+fmtNum(qty)+(allPriced?'':' (не все цены известны)')+'</div>';
- html+='<div class="crsrow">Себестоимость 1 шт: <b>'+fmtNum(unit)+'</b></div>';
+ html+='<div class="crsrow">Себестоимость 1 шт (ресурсы): <b>'+fmtNum(unit)+'</b></div>';
+ if(feeU>0)html+='<div class="crsrow">Плата за крафт на 1 шт: <b>'+fmtNum(feeU)+'</b></div>';
+ html+='<div class="crsrow">Полная себестоимость 1 шт: <b>'+fmtNum(costU)+'</b></div>';
  var pf=craftPrices[prodId];
  if(pf&&pf.buy>0){
-  var profit=pf.buy-unit;
+  var revenue=pf.buy*(1-taxRate);
+  var profit=revenue-costU;
   var cls=profit>=0?'crsp':'crsn';
-  html+='<div class="crsrow">Выручка за 1 шт (мгновенная продажа, '+cityName(pf.buyCity)+'): <b>'+fmtNum(pf.buy)+'</b></div>';
+  html+='<div class="crsrow">Выручка за 1 шт (мгновенная продажа, '+cityName(pf.buyCity)+', налог '+Math.round(taxRate*100)+'%): <b>'+fmtNum(revenue)+'</b></div>';
   html+='<div class="crsrow '+cls+'">Прибыль за 1 шт: '+fmtNum(profit)+'</div>';
   html+='<div class="crsrow '+cls+'">Общая прибыль за '+fmtNum(qty)+' шт: '+fmtNum(profit*qty)+'</div>';
  }else{
@@ -742,6 +759,10 @@ function initCraftUI(){
  sel.addEventListener('change',renderCraft);
  $('#craftQty').addEventListener('input',renderCraft);
  rr.addEventListener('change',renderCraft);
+ var prem=$('#craftPrem'),fee=$('#craftFee');
+ prem.checked=!!craftCfg.prem;fee.value=craftCfg.fee||0;
+ prem.addEventListener('change',function(){craftCfg.prem=prem.checked;saveCraftCfg();renderCraft();});
+ fee.addEventListener('input',function(){var v=parseFloat(fee.value);craftCfg.fee=(isNaN(v)||v<0)?0:v;saveCraftCfg();renderCraft();});
  $('#craftLoadBtn').addEventListener('click',function(){
   var b=$('#craftLoadBtn');b.disabled=true;
   fetchCraftPrices(true,function(){b.disabled=false;renderCraft();});
