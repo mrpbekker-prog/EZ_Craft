@@ -40,9 +40,10 @@ h1{font-size:22px;margin-bottom:4px}
 #preview img{width:128px;height:128px}
 .pvname{font-size:15px;font-weight:600}
 .pvmeta{color:var(--muted);font-size:12px;margin-top:2px}
-.filters{display:flex;gap:8px;margin:14px 0 8px}
+.filters{display:flex;gap:8px;margin:14px 0 8px;flex-wrap:wrap}
 .filters button{background:var(--panel);color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:13px}
 .filters button.active{color:var(--text);border-color:var(--gold);background:var(--panel2)}
+.filters .pbtn.active{color:#141821;border-color:var(--gold);background:var(--gold)}
 table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:10px;overflow:hidden}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
 th{color:var(--muted);font-weight:600;font-size:12px}
@@ -50,6 +51,11 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 .enchbadge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;font-size:11px;color:#fff}
 .e1{background:var(--green)}.e2{background:var(--blue)}.e3{background:var(--purple)}.e4{background:var(--orange)}
 .qtyin{width:70px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 6px;font-size:13px}
+.myprice{width:90px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 6px;font-size:13px}
+.mytotal{color:var(--muted);font-size:11px;margin-top:2px}
+.priceval{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pricecity{display:block;color:var(--muted);font-size:11px;margin-top:1px}
+.footrow td{color:var(--muted);font-weight:600;font-size:12px}
 .del{background:none;border:0;color:var(--red);cursor:pointer;font-size:16px}
 .empty{color:var(--muted);font-size:13px;padding:16px;text-align:center;background:var(--panel);border-radius:10px}
 .hint{color:var(--muted);font-size:12px;margin-top:10px}
@@ -89,11 +95,14 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <button data-f="res">Сырые ресурсы</button>
 <button data-f="mat">Материалы</button>
 <button data-f="artefact">Артефакты</button>
+<button class="pbtn" id="sellBtn">Продажа</button>
+<button class="pbtn" id="buyBtn">Покупка</button>
+<button class="pbtn" id="refreshBtn" style="display:none">Обновить цены</button>
 </div>
 
-<table id="invTable"><thead><tr><th>Предмет</th><th>Тир</th><th>Кол-во</th><th></th></tr></thead><tbody id="invBody"></tbody></table>
+<table id="invTable"><thead id="invHead"></thead><tbody id="invBody"></tbody><tfoot id="invFoot"></tfoot></table>
 <div class="empty" id="invEmpty" style="display:none">Склад пуст. Найдите предметы через поиск выше.</div>
-<p class="hint">Наберите название (можно по-русски), выберите зачарование, укажите количество и нажмите «Добавить». Данные сохраняются автоматически.</p>
+<p class="hint">Наберите название (можно по-русски), выберите зачарование, укажите количество и нажмите «Добавить». «Продажа» и «Покупка» показывают лучшие города. Фактическую стоимость вписывайте в колонку «Моя цена» — внизу появится итог. Данные сохраняются автоматически.</p>
 </div>
 
 <div id="tabCraft" class="placeholder">Крафт (в разработке). Пока добавляйте предметы на вкладке «Склад».</div>
@@ -102,6 +111,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 (function(){
 "use strict";
 var RENDER='https://render.albiononline.com/v1/item/';
+var PRICES_API='https://west.albion-online-data.com/api/v2/stats/prices/';
 var CACHE_KEY='albion_cat_v3';
 var INV_KEY='albion_inv_v1';
 var SOURCES=[
@@ -111,6 +121,7 @@ var SOURCES=[
  'https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/formatted/items.json'
 ];
 var TXT_SOURCE='https://raw.githubusercontent.com/ao-data/ao-bin-dumps/master/formatted/items.txt';
+var CITY_RU={Bridgewatch:'Бриджуотч',Lymhurst:'Лимхерст',Martlock:'Мартлок',Thetford:'Тетфорд','Fort Sterling':'Форт Стерлинг',Caerleon:'Кэирлеон','Black Market':'Чёрный рынок','Bridgewatch Portal':'', 'Fort Sterling Portal':'', 'Lymhurst Portal':'', 'Martlock Portal':'', 'Thetford Portal':'', 'Caerleon Portal':''};
 
 var OFFLINE=[
  {id:'T4_ORE',ru:'Руда (T4)',cat:'res',tier:'T4'},{id:'T5_ORE',ru:'Руда (T5)',cat:'res',tier:'T5'},{id:'T6_ORE',ru:'Руда (T6)',cat:'res',tier:'T6'},{id:'T7_ORE',ru:'Руда (T7)',cat:'res',tier:'T7'},{id:'T8_ORE',ru:'Руда (T8)',cat:'res',tier:'T8'},
@@ -134,7 +145,8 @@ var OFFLINE=[
 
 var RES_SET={ORE:1,WOOD:1,HIDE:1,FIBER:1,ROCK:1};
 var MAT_SET={CLOTH:1,LEATHER:1,METALBAR:1,PLANKS:1,STONEBLOCK:1};
-var catalog=[], fullMap={}, state={filter:'all', selected:null, catalog:'loading', hl:-1, results:[]};
+var catalog=[], fullMap={};
+var state={filter:'all', selected:null, catalog:'loading', hl:-1, results:[], showSell:false, showBuy:false, prices:{}, pricesTs:0, pricesLoading:false};
 var inv=[];
 
 function $(s){return document.querySelector(s);}
@@ -160,6 +172,8 @@ function nameFor(base,ench){
  return ench>0? n+' @'+ench : n;
 }
 function byIdLookup(base){for(var i=0;i<catalog.length;i++)if(catalog[i].id===base)return catalog[i];return null;}
+function fmtNum(n){return Math.round(n).toLocaleString('ru-RU');}
+function cityName(c){return CITY_RU[c]!==undefined?CITY_RU[c]:c;}
 
 function setStatus(mode,extra){
  var el=$('#status');el.className='status '+mode;
@@ -280,7 +294,6 @@ function renderSug(){
  var html='';
  for(var i=0;i<state.results.length;i++){
   var it=state.results[i];
-  var nm=it.ru||it.en||it.id;
   var img=iconUrl(it.id,64);
   html+='<div class="sugrow'+(i===state.hl?' hl':'')+'" data-i="'+i+'"><img src="'+img+'" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.visibility=\'hidden\'"><span class="sugname"></span><span class="sugtier">'+(it.tier||'')+'</span></div>';
  }
@@ -334,14 +347,58 @@ function addToInv(){
  var found=null;
  for(var i=0;i<inv.length;i++)if(inv[i].id===id){found=inv[i];break;}
  if(found)found.qty+=qty;
- else inv.push({id:id,base:base,cat:it.cat,tier:it.tier||tierOf(base),ench:ench,qty:qty,name:nameFor(base,ench)});
+ else inv.push({id:id,base:base,cat:it.cat,tier:it.tier||tierOf(base),ench:ench,qty:qty,myPrice:null,name:nameFor(base,ench)});
  saveInv();renderInv();
+ if(state.showSell||state.showBuy)fetchPrices();
 }
+
+function fetchPrices(force){
+ if(state.pricesLoading)return;
+ var now=Date.now();
+ if(!force&&now-state.pricesTs<300000)return;
+ if(!inv.length)return;
+ state.pricesLoading=true;
+ var ids=[],seen={};
+ for(var i=0;i<inv.length;i++){var x=inv[i];if(!seen[x.id]){seen[x.id]=1;ids.push(x.id);}}
+ var url=PRICES_API+ids.map(function(s){return encodeURIComponent(s);}).join(',')+'?qualities=1';
+ tryFetch(url,15000).then(function(txt){
+  var data=JSON.parse(txt);
+  var map={};
+  for(var i=0;i<(data||[]).length;i++){
+   var r=data[i];
+   if(!r.item_id)continue;
+   if(!map[r.item_id])map[r.item_id]=[];
+   if((r.sell_price_min||0)>0||(r.buy_price_max||0)>0)map[r.item_id].push({city:r.city,sell:r.sell_price_min||0,buy:r.buy_price_max||0});
+  }
+  state.prices=map;state.pricesTs=Date.now();state.pricesLoading=false;renderInv();
+ }).catch(function(){state.pricesLoading=false;renderInv();});
+}
+function bestSell(id){
+ var arr=state.prices[id];if(!arr)return null;
+ var best=null;
+ for(var i=0;i<arr.length;i++){var p=arr[i];if(p.buy>0&&(!best||p.buy>best.price))best={city:p.city,price:p.buy};}
+ return best;
+}
+function bestBuy(id){
+ var arr=state.prices[id];if(!arr)return null;
+ var best=null;
+ for(var i=0;i<arr.length;i++){var p=arr[i];if(p.sell>0&&(!best||p.sell<best.price))best={city:p.city,price:p.sell};}
+ return best;
+}
+
 function renderInv(){
- var body=$('#invBody');body.innerHTML='';
+ var body=$('#invBody'),foot=$('#invFoot'),head=$('#invHead');
+ body.innerHTML='';foot.innerHTML='';
  var rows=inv.filter(function(x){return state.filter==='all'||x.cat===state.filter;});
+ var h='<tr><th>Предмет</th><th>Тир</th>';
+ if(state.showSell)h+='<th>Продажа (лучшая)</th>';
+ if(state.showBuy)h+='<th>Покупка (лучшая)</th>';
+ h+='<th>Кол-во</th><th>Моя цена</th><th></th></tr>';
+ head.innerHTML=h;
  $('#invTable').style.display=rows.length?'table':'none';
  $('#invEmpty').style.display=rows.length?'none':'block';
+ if(!rows.length)return;
+ var total=0,anyPrice=false;
  for(var i=0;i<rows.length;i++){(function(x){
   var tr=document.createElement('tr');
   var td1=document.createElement('td');
@@ -350,18 +407,60 @@ function renderInv(){
   td1.appendChild(img);
   var nm=document.createElement('span');nm.textContent=x.name;td1.appendChild(nm);
   if(x.ench>0){var b=document.createElement('span');b.className='enchbadge e'+x.ench;b.textContent='@'+x.ench;td1.appendChild(b);}
-  var td2=document.createElement('td');td2.textContent=x.tier||'';
+  tr.appendChild(td1);
+  var td2=document.createElement('td');td2.textContent=x.tier||'';tr.appendChild(td2);
+  if(state.showSell){
+   var ts=document.createElement('td');
+   var bs=bestSell(x.id);
+   if(bs){var sv=document.createElement('span');sv.className='priceval';sv.textContent=fmtNum(bs.price);ts.appendChild(sv);var sc=document.createElement('span');sc.className='pricecity';sc.textContent=cityName(bs.city);ts.appendChild(sc);}
+   else{ts.textContent='…';}
+   tr.appendChild(ts);
+  }
+  if(state.showBuy){
+   var tb=document.createElement('td');
+   var bb=bestBuy(x.id);
+   if(bb){var bv=document.createElement('span');bv.className='priceval';bv.textContent=fmtNum(bb.price);tb.appendChild(bv);var bc=document.createElement('span');bc.className='pricecity';bc.textContent=cityName(bb.city);tb.appendChild(bc);}
+   else{tb.textContent='…';}
+   tr.appendChild(tb);
+  }
   var td3=document.createElement('td');
   var qi=document.createElement('input');qi.type='number';qi.min='1';qi.value=x.qty;qi.className='qtyin';
-  qi.onchange=function(){var v=Math.max(1,parseInt(qi.value,10)||1);x.qty=v;qi.value=v;saveInv();};
+  qi.onchange=function(){var v=Math.max(1,parseInt(qi.value,10)||1);x.qty=v;qi.value=v;saveInv();renderInv();};
   td3.appendChild(qi);
+  tr.appendChild(td3);
   var td4=document.createElement('td');
+  var mi=document.createElement('input');mi.type='number';mi.min='0';mi.step='0.01';mi.className='myprice';mi.placeholder='—';
+  if(x.myPrice!=null)mi.value=x.myPrice;
+  mi.onchange=function(){
+   var v=parseFloat(mi.value);
+   x.myPrice=(isNaN(v)||v<0)?null:v;
+   if(x.myPrice==null)mi.value='';
+   saveInv();renderInv();
+  };
+  td4.appendChild(mi);
+  if(x.myPrice!=null){
+   var tot=x.qty*x.myPrice;
+   total+=tot;anyPrice=true;
+   var mt=document.createElement('div');mt.className='mytotal';mt.textContent='Итог: '+fmtNum(tot);
+   td4.appendChild(mt);
+  }
+  tr.appendChild(td4);
+  var td5=document.createElement('td');
   var dl=document.createElement('button');dl.className='del';dl.textContent='✕';dl.title='Удалить';
   dl.onclick=function(){inv=inv.filter(function(y){return y!==x;});saveInv();renderInv();};
-  td4.appendChild(dl);
-  tr.appendChild(td1);tr.appendChild(td2);tr.appendChild(td3);tr.appendChild(td4);
+  td5.appendChild(dl);
+  tr.appendChild(td5);
   body.appendChild(tr);
  })(rows[i]);}
+ if(anyPrice){
+  var fr=document.createElement('tr');fr.className='footrow';
+  var cols=1+(state.showSell?1:0)+(state.showBuy?1:0);
+  var c1=document.createElement('td');c1.setAttribute('colspan',2+cols+1);c1.textContent='Итого по складу:';
+  fr.appendChild(c1);
+  var c2=document.createElement('td');c2.textContent=fmtNum(total);fr.appendChild(c2);
+  var c3=document.createElement('td');fr.appendChild(c3);
+  foot.appendChild(fr);
+ }
 }
 
 $('#search').addEventListener('input',function(){renderSug();});
@@ -385,12 +484,28 @@ $('#sug').addEventListener('click',function(e){
 });
 $('#ench').addEventListener('change',updatePreview);
 $('#addBtn').addEventListener('click',function(){addToInv();});
-document.querySelectorAll('.filters button').forEach(function(b){
+document.querySelectorAll('.filters button[data-f]').forEach(function(b){
  b.addEventListener('click',function(){
-  document.querySelectorAll('.filters button').forEach(function(x){x.classList.remove('active');});
+  document.querySelectorAll('.filters button[data-f]').forEach(function(x){x.classList.remove('active');});
   b.classList.add('active');state.filter=b.getAttribute('data-f');renderInv();
  });
 });
+function updPriceBtns(){
+ $('#sellBtn').classList.toggle('active',state.showSell);
+ $('#buyBtn').classList.toggle('active',state.showBuy);
+ $('#refreshBtn').style.display=(state.showSell||state.showBuy)?'inline-block':'none';
+}
+$('#sellBtn').addEventListener('click',function(){
+ state.showSell=!state.showSell;
+ if(state.showSell)fetchPrices();
+ updPriceBtns();renderInv();
+});
+$('#buyBtn').addEventListener('click',function(){
+ state.showBuy=!state.showBuy;
+ if(state.showBuy)fetchPrices();
+ updPriceBtns();renderInv();
+});
+$('#refreshBtn').addEventListener('click',function(){fetchPrices(true);});
 $('#tabInvBtn').addEventListener('click',function(){$('#tabInv').style.display='';$('#tabCraft').style.display='none';$('#tabInvBtn').classList.add('active');$('#tabCraftBtn').classList.remove('active');});
 $('#tabCraftBtn').addEventListener('click',function(){$('#tabInv').style.display='none';$('#tabCraft').style.display='block';$('#tabCraftBtn').classList.add('active');$('#tabInvBtn').classList.remove('active');});
 $('#checkBtn').addEventListener('click',function(){state.catalog='loading';loadCatalog();});
