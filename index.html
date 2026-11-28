@@ -32,10 +32,11 @@ h1{font-size:22px;margin-bottom:4px}
 .sugrow img{width:32px;height:32px;image-rendering:auto}
 .sugname{flex:1;font-size:13px}
 .sugtier{color:var(--muted);font-size:12px}
-#ench,#qty{background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px;font-size:14px}
-#qty{width:70px}
-#addBtn{background:var(--gold);color:#141821;border:0;border-radius:8px;padding:8px 18px;font-weight:600;cursor:pointer;font-size:14px}
-#addBtn:hover{filter:brightness(1.1)}
+#ench,#qty,#craftProd,#craftQty,#craftRR{background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px;font-size:14px}
+#qty,#craftQty{width:70px}
+#addBtn,#craftLoadBtn{background:var(--gold);color:#141821;border:0;border-radius:8px;padding:8px 18px;font-weight:600;cursor:pointer;font-size:14px}
+#addBtn:hover,#craftLoadBtn:hover{filter:brightness(1.1)}
+#craftLoadBtn:disabled{opacity:.5;cursor:wait}
 #preview{display:none;margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--panel);align-items:center;gap:12px}
 #preview img{width:128px;height:128px}
 .pvname{font-size:15px;font-weight:600}
@@ -53,7 +54,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 .enchbadge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;font-size:11px;color:#fff}
 .e1{background:var(--green)}.e2{background:var(--blue)}.e3{background:var(--purple)}.e4{background:var(--orange)}
 .qtyin{width:70px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 6px;font-size:13px}
-.myprice{width:90px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 6px;font-size:13px}
+.myprice,.cprice{width:90px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 6px;font-size:13px}
 .mytotal{color:var(--muted);font-size:11px;margin-top:2px}
 .pbtn2{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;margin-right:4px}
 .pbtn2:hover{border-color:var(--gold);color:var(--gold)}
@@ -73,7 +74,12 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 .del{background:none;border:0;color:var(--red);cursor:pointer;font-size:16px}
 .empty{color:var(--muted);font-size:13px;padding:16px;text-align:center;background:var(--panel);border-radius:10px}
 .hint{color:var(--muted);font-size:12px;margin-top:10px}
-.placeholder{color:var(--muted);font-size:13px;padding:16px;background:var(--panel);border-radius:10px;margin-top:10px}
+.craftres{margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+.crstitle{font-weight:600;font-size:15px;margin-bottom:8px}
+.crsrow{font-size:13px;padding:2px 0}
+.crsp{color:var(--green)}
+.crsn{color:var(--red)}
+.csrcity{color:var(--muted);font-size:11px}
 #tabCraft{display:none}
 </style>
 </head>
@@ -122,7 +128,21 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <p class="hint">Наведите на «Продажа» или «Покупка» в строке предмета — появится список цен по городам: цена по ордеру / средняя за неделю (сред.), самая выгодная подсвечена зелёным. Под городом — среднесуточный объём продаж за последнюю неделю (до 100/день — тёплым цветом, рынок жидкий). Фактическую стоимость вписывайте в колонку «Моя цена». Данные сохраняются автоматически.</p>
 </div>
 
-<div id="tabCraft" class="placeholder">Крафт (в разработке). Пока добавляйте предметы на вкладке «Склад».</div>
+<div id="tabCraft">
+<div class="addrow">
+<select id="craftProd"></select>
+<input id="craftQty" type="number" min="1" value="1" title="Сколько штук скрафтить">
+<select id="craftRR"></select>
+<button id="craftLoadBtn">Загрузить цены</button>
+</div>
+<div id="craftRes"></div>
+<table id="craftTable">
+<thead><tr><th>Компонент</th><th>Кол-во</th><th>Цена за шт</th><th>Сумма</th></tr></thead>
+<tbody id="craftBody"></tbody>
+<tfoot id="craftFoot"></tfoot>
+</table>
+<p class="hint">Цены компонентов берутся как минимальная цена продажи по городам (качество обычное). Свою цену можно вписать в поле — она сохранится. Если компонент есть на складе с «Моей ценой», используется она. Выручка считается по лучшему ордеру покупки (мгновенная продажа) — это консервативная оценка: продажа ордером обычно даёт больше. Кол-во учитывает возврат ресурсов.</p>
+</div>
 
 <div id="pricetip"></div>
 
@@ -133,6 +153,7 @@ var RENDER='https://render.albiononline.com/v1/item/';
 var CACHE_KEY='albion_cat_v3';
 var INV_KEY='albion_inv_v1';
 var SERVER_KEY='albion_server_v1';
+var CRAFT_OVER_KEY='albion_craft_over_v1';
 var SERVERS={
  east:{name:'Европа',base:'https://east.albion-online-data.com/api/v2/stats/'},
  west:{name:'Америка',base:'https://west.albion-online-data.com/api/v2/stats/'},
@@ -156,7 +177,7 @@ var OFFLINE=[
  {id:'T4_WOOD',ru:'Древесина (T4)',cat:'res',tier:'T4'},{id:'T5_WOOD',ru:'Древесина (T5)',cat:'res',tier:'T5'},{id:'T6_WOOD',ru:'Древесина (T6)',cat:'res',tier:'T6'},{id:'T7_WOOD',ru:'Древесина (T7)',cat:'res',tier:'T7'},{id:'T8_WOOD',ru:'Древесина (T8)',cat:'res',tier:'T8'},
  {id:'T4_HIDE',ru:'Шкуры (T4)',cat:'res',tier:'T4'},{id:'T5_HIDE',ru:'Шкуры (T5)',cat:'res',tier:'T5'},{id:'T6_HIDE',ru:'Шкуры (T6)',cat:'res',tier:'T6'},{id:'T7_HIDE',ru:'Шкуры (T7)',cat:'res',tier:'T7'},{id:'T8_HIDE',ru:'Шкуры (T8)',cat:'res',tier:'T8'},
  {id:'T4_FIBER',ru:'Волокно (T4)',cat:'res',tier:'T4'},{id:'T5_FIBER',ru:'Волокно (T5)',cat:'res',tier:'T5'},{id:'T6_FIBER',ru:'Волокно (T6)',cat:'res',tier:'T6'},{id:'T7_FIBER',ru:'Волокно (T7)',cat:'res',tier:'T7'},{id:'T8_FIBER',ru:'Волокно (T8)',cat:'res',tier:'T8'},
- {id:'T4_ROCK',ru:'Камень (T4)',cat:'res',tier:'T4'},{id:'T5_ROCK',ru:'Камень (T5)',cat:'res',tier:'T5'},{id:'T6_ROCK',ru:'Камень (T6)',cat:'res',tier:'T6'},{id:'T7_ROCK',ru:'Камень (T7)',cat:'res',tier:'T7'},{id:'T8_ROCK',ru:'Камень (T8)',cat:'res',tier:'T8'},
+ {id:'T4_ROCK',ru:'Камень (T4)',cat:'res',tier:'T4'},{id:'T5_ROCK',ru:'Камень (T5)',cat:'res',tier:'T5'},{id:'T6_ROCK',ru:'Камень (T6)',cat:'res',tier:'T6'},{id:'T7_ROCK',ru:'Камень (T7)',cat:'res',tier:'T7'},{id:'T8_ROCK',cat:'res',ru:'Камень (T8)',tier:'T8'},
  {id:'T4_CLOTH',ru:'Ткань (T4)',cat:'mat',tier:'T4'},{id:'T5_CLOTH',ru:'Ткань (T5)',cat:'mat',tier:'T5'},{id:'T6_CLOTH',ru:'Ткань (T6)',cat:'mat',tier:'T6'},{id:'T7_CLOTH',ru:'Ткань (T7)',cat:'mat',tier:'T7'},{id:'T8_CLOTH',ru:'Ткань (T8)',cat:'mat',tier:'T8'},
  {id:'T4_LEATHER',ru:'Кожа (T4)',cat:'mat',tier:'T4'},{id:'T5_LEATHER',ru:'Кожа (T5)',cat:'mat',tier:'T5'},{id:'T6_LEATHER',ru:'Кожа (T6)',cat:'mat',tier:'T6'},{id:'T7_LEATHER',ru:'Кожа (T7)',cat:'mat',tier:'T7'},{id:'T8_LEATHER',ru:'Кожа (T8)',cat:'mat',tier:'T8'},
  {id:'T4_METALBAR',ru:'Металлический слиток (T4)',cat:'mat',tier:'T4'},{id:'T5_METALBAR',ru:'Металлический слиток (T5)',cat:'mat',tier:'T5'},{id:'T6_METALBAR',ru:'Металлический слиток (T6)',cat:'mat',tier:'T6'},{id:'T7_METALBAR',ru:'Металлический слиток (T7)',cat:'mat',tier:'T7'},{id:'T8_METALBAR',ru:'Металлический слиток (T8)',cat:'mat',tier:'T8'},
@@ -176,6 +197,20 @@ var MAT_SET={CLOTH:1,LEATHER:1,METALBAR:1,PLANKS:1,STONEBLOCK:1};
 var catalog=[], fullMap={};
 var state={filter:'all', selected:null, catalog:'loading', hl:-1, results:[], prices:{}, pricesTs:0, pricesLoading:false, history:{}, historyTs:0, historyLoading:false, tip:{id:null,kind:null,x:0,y:0}};
 var inv=[];
+
+var RAW_RU={FIBER:'Волокно',HIDE:'Шкуры',ORE:'Руда',WOOD:'Древесина',ROCK:'Камень'};
+var MAT_TYPES=[{k:'CLOTH',ru:'Ткань'},{k:'LEATHER',ru:'Кожа'},{k:'METALBAR',ru:'Металлический слиток'},{k:'PLANKS',ru:'Доски'},{k:'STONEBLOCK',ru:'Каменный блок'}];
+var RAW_BY_MAT={CLOTH:'FIBER',LEATHER:'HIDE',METALBAR:'ORE',PLANKS:'WOOD',STONEBLOCK:'ROCK'};
+var RR_OPTS=[
+ {v:0.152,label:'Без фокуса (15,2%)'},
+ {v:0.248,label:'Бонус-город без фокуса (24,8%)'},
+ {v:0.367,label:'Фокус без бонуса (36,7%)'},
+ {v:0.435,label:'Фокус в бонус-городе (43,5%)'}
+];
+var craftOver={};
+try{var _co=localStorage.getItem(CRAFT_OVER_KEY);craftOver=_co?JSON.parse(_co):{};}catch(e){craftOver={};}
+function saveCraftOver(){try{localStorage.setItem(CRAFT_OVER_KEY,JSON.stringify(craftOver));}catch(e){}}
+var craftPrices={},craftPricesTs=0,craftLoading=false,craftCbs=[];
 
 function $(s){return document.querySelector(s);}
 function iconUrl(id,size){return RENDER+encodeURIComponent(id)+'.png?size='+(size||64);}
@@ -201,11 +236,16 @@ function nameFor(base,ench){
 }
 function byIdLookup(base){for(var i=0;i<catalog.length;i++)if(catalog[i].id===base)return catalog[i];return null;}
 function fmtNum(n){return Math.round(n).toLocaleString('ru-RU');}
+function fmtQty(n){return n.toLocaleString('ru-RU',{maximumFractionDigits:1});}
 function cityName(c){return CITY_RU[c]!==undefined?CITY_RU[c]:c;}
 function uniqueIds(){
  var ids=[],seen={};
  for(var i=0;i<inv.length;i++){var x=inv[i];if(!seen[x.id]){seen[x.id]=1;ids.push(x.id);}}
  return ids;
+}
+function invPriceOf(id){
+ for(var i=0;i<inv.length;i++)if(inv[i].id===id&&inv[i].myPrice!=null)return inv[i].myPrice;
+ return null;
 }
 
 function setStatus(mode,extra){
@@ -563,6 +603,151 @@ function placeTip(x,y){
  tip.style.left=x+'px';tip.style.top=y+'px';
 }
 
+function parseCraftProd(v){
+ var p=(v||'').split(':');
+ return {mat:p[0],tier:parseInt(p[1],10)||4};
+}
+function craftComponents(mat,tier){
+ var list=[];
+ list.push({id:'T3_'+mat,name:MAT_RU[mat]+' (T3)',qty:1});
+ var raw=RAW_BY_MAT[mat];
+ for(var t=3;t<=tier;t++){
+  var q=(t===3)?2:(t-3);
+  list.push({id:'T'+t+'_'+raw,name:RAW_RU[raw]+' (T'+t+')',qty:q});
+ }
+ return list;
+}
+function craftPriceFor(id){
+ if(craftOver[id]!=null&&craftOver[id]!==''&&!isNaN(parseFloat(craftOver[id])))return {p:parseFloat(craftOver[id]),src:'своя цена'};
+ var invP=invPriceOf(id);
+ if(invP!=null)return {p:invP,src:'со склада'};
+ var f=craftPrices[id];
+ if(f&&f.sell>0)return {p:f.sell,src:'рынок: '+cityName(f.sellCity)};
+ return {p:null,src:''};
+}
+function fetchCraftPrices(force,cb){
+ if(cb)craftCbs.push(cb);
+ if(craftLoading)return;
+ if(!force&&craftPricesTs&&(Date.now()-craftPricesTs<300000)){runCraftCbs();return;}
+ craftLoading=true;
+ var prod=parseCraftProd($('#craftProd').value);
+ var comps=craftComponents(prod.mat,prod.tier);
+ var ids=[('T'+prod.tier+'_'+prod.mat)];
+ for(var i=0;i<comps.length;i++)if(ids.indexOf(comps[i].id)<0)ids.push(comps[i].id);
+ var url=pricesApi()+ids.map(function(s){return encodeURIComponent(s);}).join(',')+'?qualities=1';
+ tryFetch(url,15000).then(function(txt){
+  var data=JSON.parse(txt);
+  var map={};
+  for(var i=0;i<(data||[]).length;i++){
+   var r=data[i];
+   if(!r.item_id||!r.city)continue;
+   if(!map[r.item_id])map[r.item_id]={sell:0,sellCity:'',buy:0,buyCity:''};
+   var s=r.sell_price_min||0,b=r.buy_price_max||0;
+   if(s>0&&(map[r.item_id].sell===0||s<map[r.item_id].sell)){map[r.item_id].sell=s;map[r.item_id].sellCity=r.city;}
+   if(b>0&&b>map[r.item_id].buy){map[r.item_id].buy=b;map[r.item_id].buyCity=r.city;}
+  }
+  craftPrices=map;craftPricesTs=Date.now();
+ }).catch(function(){craftPricesTs=Date.now();}).then(function(){
+  craftLoading=false;runCraftCbs();
+ });
+}
+function runCraftCbs(){
+ var cbs=craftCbs;craftCbs=[];
+ for(var i=0;i<cbs.length;i++)try{cbs[i]();}catch(e){}
+}
+function renderCraft(){
+ var prod=parseCraftProd($('#craftProd').value);
+ var qty=Math.max(1,parseInt($('#craftQty').value,10)||1);
+ var rr=parseFloat($('#craftRR').value)||0;
+ var comps=craftComponents(prod.mat,prod.tier);
+ var prodId='T'+prod.tier+'_'+prod.mat;
+ var prodName=MAT_RU[prod.mat]+' (T'+prod.tier+')';
+ var body=$('#craftBody'),foot=$('#craftFoot');
+ body.innerHTML='';foot.innerHTML='';
+ var total=0,anyPrice=false,allPriced=true;
+ for(var i=0;i<comps.length;i++){(function(c){
+  var eff=c.qty*qty*(1-rr);
+  var pr=craftPriceFor(c.id);
+  var tr=document.createElement('tr');
+  var td1=document.createElement('td');
+  var img=document.createElement('img');img.src=iconUrl(c.id,64);img.referrerPolicy='no-referrer';img.loading='lazy';
+  img.onerror=function(){var ph=document.createElement('span');ph.textContent='□';img.replaceWith(ph);};
+  td1.appendChild(img);
+  var nm=document.createElement('span');nm.textContent=c.name;td1.appendChild(nm);
+  if(pr.src)  {var sc=document.createElement('div');sc.className='mytotal';sc.textContent=pr.src;td1.appendChild(sc);}
+  tr.appendChild(td1);
+  var td2=document.createElement('td');td2.textContent=fmtQty(eff);tr.appendChild(td2);
+  var td3=document.createElement('td');
+  var inp=document.createElement('input');inp.type='number';inp.min='0';inp.step='0.01';inp.className='cprice';inp.placeholder='—';
+  if(pr.p!=null)inp.value=pr.p;
+  inp.onchange=function(){
+   var v=parseFloat(inp.value);
+   if(isNaN(v)||v<0){delete craftOver[c.id];inp.value=pr.p!=null?pr.p:'';}
+   else craftOver[c.id]=v;
+   saveCraftOver();renderCraft();
+  };
+  td3.appendChild(inp);
+  tr.appendChild(td3);
+  var td4=document.createElement('td');
+  if(pr.p!=null){
+   total+=eff*pr.p;anyPrice=true;
+   td4.textContent=fmtNum(eff*pr.p);
+  }else{
+   allPriced=false;
+   td4.textContent='—';
+  }
+  tr.appendChild(td4);
+  body.appendChild(tr);
+ })(comps[i]);}
+ var fr=document.createElement('tr');fr.className='footrow';
+ var f1=document.createElement('td');f1.textContent='Итого:';fr.appendChild(f1);
+ var f2=document.createElement('td');fr.appendChild(f2);
+ var f3=document.createElement('td');fr.appendChild(f3);
+ var f4=document.createElement('td');f4.textContent=anyPrice?fmtNum(total):'—';fr.appendChild(f4);
+ foot.appendChild(fr);
+
+ var res=$('#craftRes');
+ var unit=qty?total/qty:0;
+ var html='<div class="crstitle">'+prodName+' × '+fmtNum(qty)+(allPriced?'':' (не все цены известны)')+'</div>';
+ html+='<div class="crsrow">Себестоимость 1 шт: <b>'+fmtNum(unit)+'</b></div>';
+ var pf=craftPrices[prodId];
+ if(pf&&pf.buy>0){
+  var profit=pf.buy-unit;
+  var cls=profit>=0?'crsp':'crsn';
+  html+='<div class="crsrow">Выручка за 1 шт (мгновенная продажа, '+cityName(pf.buyCity)+'): <b>'+fmtNum(pf.buy)+'</b></div>';
+  html+='<div class="crsrow '+cls+'">Прибыль за 1 шт: '+fmtNum(profit)+'</div>';
+  html+='<div class="crsrow '+cls+'">Общая прибыль за '+fmtNum(qty)+' шт: '+fmtNum(profit*qty)+'</div>';
+ }else{
+  html+='<div class="crsrow">Выручка: нет данных о цене продажи (нажмите «Загрузить цены»)</div>';
+ }
+ res.innerHTML=html;
+}
+function initCraftUI(){
+ var sel=$('#craftProd');
+ for(var m=0;m<MAT_TYPES.length;m++){
+  for(var t=4;t<=8;t++){
+   var o=document.createElement('option');
+   o.value=MAT_TYPES[m].k+':'+t;
+   o.textContent=MAT_TYPES[m].ru+' (T'+t+')';
+   sel.appendChild(o);
+  }
+ }
+ var rr=$('#craftRR');
+ for(var i=0;i<RR_OPTS.length;i++){
+  var op=document.createElement('option');
+  op.value=RR_OPTS[i].v;
+  op.textContent=RR_OPTS[i].label;
+  rr.appendChild(op);
+ }
+ sel.addEventListener('change',renderCraft);
+ $('#craftQty').addEventListener('input',renderCraft);
+ rr.addEventListener('change',renderCraft);
+ $('#craftLoadBtn').addEventListener('click',function(){
+  var b=$('#craftLoadBtn');b.disabled=true;
+  fetchCraftPrices(true,function(){b.disabled=false;renderCraft();});
+ });
+}
+
 function renderInv(){
  var body=$('#invBody'),foot=$('#invFoot'),head=$('#invHead');
  body.innerHTML='';foot.innerHTML='';
@@ -663,8 +848,9 @@ $('#serverSel').value=curServer;
 $('#serverSel').addEventListener('change',function(){
  curServer=$('#serverSel').value;
  try{localStorage.setItem(SERVER_KEY,curServer);}catch(e){}
- state.prices={};state.pricesTs=0;state.history={};state.historyTs=0;
+ state.prices={};state.pricesTs=0;state.history={};state.historyTs=0;craftPrices={};craftPricesTs=0;
  if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);
+ renderCraft();
 });
 $('#refreshBtn').addEventListener('click',function(){
  try{
@@ -691,6 +877,7 @@ $('#installBtn').addEventListener('click',function(){
 });
 
 loadInv();renderInv();
+initCraftUI();renderCraft();
 if(!loadCache())loadCatalog();
 setInterval(function(){if(state.catalog==='offline')loadCatalog();},90000);
 })();
