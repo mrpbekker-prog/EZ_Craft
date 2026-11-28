@@ -43,7 +43,7 @@ h1{font-size:22px;margin-bottom:4px}
 .filters{display:flex;gap:8px;margin:14px 0 8px;flex-wrap:wrap}
 .filters button{background:var(--panel);color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:13px}
 .filters button.active{color:var(--text);border-color:var(--gold);background:var(--panel2)}
-.filters .pbtn.active{color:#141821;border-color:var(--gold);background:var(--gold)}
+.filters .mini{padding:3px 10px;font-size:11px}
 table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:10px;overflow:hidden}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
 th{color:var(--muted);font-weight:600;font-size:12px}
@@ -53,8 +53,16 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 .qtyin{width:70px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 6px;font-size:13px}
 .myprice{width:90px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 6px;font-size:13px}
 .mytotal{color:var(--muted);font-size:11px;margin-top:2px}
-.priceval{font-variant-numeric:tabular-nums;white-space:nowrap}
-.pricecity{display:block;color:var(--muted);font-size:11px;margin-top:1px}
+.pbtn2{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;margin-right:4px}
+.pbtn2:hover{border-color:var(--gold);color:var(--gold)}
+#pricetip{position:fixed;z-index:100;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;min-width:200px}
+.pttitle{color:var(--muted);font-size:11px;font-weight:600;margin-bottom:4px}
+.ptrow{display:flex;justify-content:space-between;gap:14px;padding:2px 0}
+.ptcity{color:var(--muted)}
+.ptbest{color:var(--green);font-weight:700}
+.ptage{color:var(--muted);font-size:10px;margin-left:6px}
+.ptstale{color:#a06a3a}
+.ptnone{color:var(--muted);font-size:12px}
 .footrow td{color:var(--muted);font-weight:600;font-size:12px}
 .del{background:none;border:0;color:var(--red);cursor:pointer;font-size:16px}
 .empty{color:var(--muted);font-size:13px;padding:16px;text-align:center;background:var(--panel);border-radius:10px}
@@ -95,17 +103,17 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <button data-f="res">Сырые ресурсы</button>
 <button data-f="mat">Материалы</button>
 <button data-f="artefact">Артефакты</button>
-<button class="pbtn" id="sellBtn">Продажа</button>
-<button class="pbtn" id="buyBtn">Покупка</button>
-<button class="pbtn" id="refreshBtn" style="display:none">Обновить цены</button>
+<button class="mini" id="refreshBtn">Обновить цены</button>
 </div>
 
 <table id="invTable"><thead id="invHead"></thead><tbody id="invBody"></tbody><tfoot id="invFoot"></tfoot></table>
 <div class="empty" id="invEmpty" style="display:none">Склад пуст. Найдите предметы через поиск выше.</div>
-<p class="hint">Наберите название (можно по-русски), выберите зачарование, укажите количество и нажмите «Добавить». «Продажа» и «Покупка» показывают лучшие города. Фактическую стоимость вписывайте в колонку «Моя цена» — внизу появится итог. Данные сохраняются автоматически.</p>
+<p class="hint">Наведите на «Продажа» или «Покупка» в строке предмета — появится список цен по всем городам, самая выгодная подсвечена зелёным. Фактическую стоимость вписывайте в колонку «Моя цена» — внизу появится итог. Данные сохраняются автоматически.</p>
 </div>
 
 <div id="tabCraft" class="placeholder">Крафт (в разработке). Пока добавляйте предметы на вкладке «Склад».</div>
+
+<div id="pricetip"></div>
 
 <script>
 (function(){
@@ -146,7 +154,7 @@ var OFFLINE=[
 var RES_SET={ORE:1,WOOD:1,HIDE:1,FIBER:1,ROCK:1};
 var MAT_SET={CLOTH:1,LEATHER:1,METALBAR:1,PLANKS:1,STONEBLOCK:1};
 var catalog=[], fullMap={};
-var state={filter:'all', selected:null, catalog:'loading', hl:-1, results:[], showSell:false, showBuy:false, prices:{}, pricesTs:0, pricesLoading:false};
+var state={filter:'all', selected:null, catalog:'loading', hl:-1, results:[], prices:{}, pricesTs:0, pricesLoading:false, tip:{id:null,kind:null,x:0,y:0}};
 var inv=[];
 
 function $(s){return document.querySelector(s);}
@@ -349,14 +357,34 @@ function addToInv(){
  if(found)found.qty+=qty;
  else inv.push({id:id,base:base,cat:it.cat,tier:it.tier||tierOf(base),ench:ench,qty:qty,myPrice:null,name:nameFor(base,ench)});
  saveInv();renderInv();
- if(state.showSell||state.showBuy)fetchPrices();
 }
 
-function fetchPrices(force){
+function fmtAge(dstr){
+ if(!dstr)return '';
+ var t=Date.parse(dstr);
+ if(!t||isNaN(t))return '';
+ var s=Math.max(0,(Date.now()-t)/1000);
+ if(s<60)return 'только что';
+ var m=Math.floor(s/60);
+ if(m<60)return m+' мин назад';
+ var h=Math.floor(m/60);
+ if(h<24)return h+' ч назад';
+ return Math.floor(h/24)+' дн назад';
+}
+function isStale(dstr){
+ var t=Date.parse(dstr);
+ if(!t||isNaN(t))return true;
+ return (Date.now()-t)>12*3600*1000;
+}
+function pricesFresh(){
+ return state.pricesTs&&(Date.now()-state.pricesTs<300000);
+}
+var priceCbs=[];
+function fetchPrices(force,cb){
+ if(cb)priceCbs.push(cb);
  if(state.pricesLoading)return;
- var now=Date.now();
- if(!force&&now-state.pricesTs<300000)return;
- if(!inv.length)return;
+ if(!force&&pricesFresh()){runPriceCbs();return;}
+ if(!inv.length){runPriceCbs();return;}
  state.pricesLoading=true;
  var ids=[],seen={};
  for(var i=0;i<inv.length;i++){var x=inv[i];if(!seen[x.id]){seen[x.id]=1;ids.push(x.id);}}
@@ -368,33 +396,73 @@ function fetchPrices(force){
    var r=data[i];
    if(!r.item_id)continue;
    if(!map[r.item_id])map[r.item_id]=[];
-   if((r.sell_price_min||0)>0||(r.buy_price_max||0)>0)map[r.item_id].push({city:r.city,sell:r.sell_price_min||0,buy:r.buy_price_max||0});
+   map[r.item_id].push({
+    city:r.city,
+    sell:r.sell_price_min||0,
+    buy:r.buy_price_max||0,
+    sellDate:r.sell_price_min_date||null,
+    buyDate:r.buy_price_max_date||null
+   });
   }
-  state.prices=map;state.pricesTs=Date.now();state.pricesLoading=false;renderInv();
- }).catch(function(){state.pricesLoading=false;renderInv();});
+  state.prices=map;state.pricesTs=Date.now();
+ }).catch(function(){state.pricesTs=Date.now();});
+ state.pricesLoading=false;
+ runPriceCbs();
 }
-function bestSell(id){
- var arr=state.prices[id];if(!arr)return null;
- var best=null;
- for(var i=0;i<arr.length;i++){var p=arr[i];if(p.buy>0&&(!best||p.buy>best.price))best={city:p.city,price:p.buy};}
- return best;
+function runPriceCbs(){
+ var cbs=priceCbs;priceCbs=[];
+ for(var i=0;i<cbs.length;i++)try{cbs[i]();}catch(e){}
 }
-function bestBuy(id){
- var arr=state.prices[id];if(!arr)return null;
- var best=null;
- for(var i=0;i<arr.length;i++){var p=arr[i];if(p.sell>0&&(!best||p.sell<best.price))best={city:p.city,price:p.sell};}
- return best;
+function hideTip(){$('#pricetip').style.display='none';state.tip.id=null;}
+function showTip(id,kind,x,y){
+ state.tip.id=id;state.tip.kind=kind;state.tip.x=x;state.tip.y=y;
+ var tip=$('#pricetip');
+ if(!pricesFresh()||!state.prices[id]){
+  tip.innerHTML='<div class="ptnone">Загрузка цен…</div>';
+  placeTip(x,y);tip.style.display='block';
+  fetchPrices(true,function(){if(state.tip.id===id&&state.tip.kind===kind)showTip(id,kind,state.tip.x,state.tip.y);});
+  return;
+ }
+ var arr=state.prices[id];
+ var list=[],best=null;
+ for(var i=0;i<arr.length;i++){
+  var p=arr[i];
+  var val,dt;
+  if(kind==='sell'){val=p.buy;dt=p.buyDate;}
+  else{val=p.sell;dt=p.sellDate;}
+  if(!val||val<=0)continue;
+  list.push({city:p.city,val:val,dt:dt});
+  if(kind==='sell'){if(!best||val>best.val)best=list[list.length-1];}
+  else{if(!best||val<best.val)best=list[list.length-1];}
+ }
+ var html='<div class="pttitle">'+(kind==='sell'?'Где выгоднее продать':'Где выгоднее купить')+'</div>';
+ if(!list.length){html+='<div class="ptnone">Нет данных по городам</div>';}
+ else{
+  for(var j=0;j<list.length;j++){
+   var it=list[j];
+   var isBest=(best&&it===best);
+   var cls=isBest?'ptbest':'';
+   var age=fmtAge(it.dt);
+   var stale=isStale(it.dt);
+   html+='<div class="ptrow"><span class="ptcity">'+cityName(it.city)+'</span><span class="'+cls+'">'+fmtNum(it.val)+(age?'<span class="ptage'+(stale?' ptstale':'')+'">'+age+'</span>':'')+'</span></div>';
+  }
+ }
+ tip.innerHTML=html;
+ placeTip(x,y);tip.style.display='block';
+}
+function placeTip(x,y){
+ var tip=$('#pricetip');
+ var w=tip.offsetWidth||220,h=tip.offsetHeight||80;
+ if(x+w+16>window.innerWidth)x=window.innerWidth-w-16;
+ if(y+h+16>window.innerHeight)y=y-h-20;
+ tip.style.left=x+'px';tip.style.top=y+'px';
 }
 
 function renderInv(){
  var body=$('#invBody'),foot=$('#invFoot'),head=$('#invHead');
  body.innerHTML='';foot.innerHTML='';
  var rows=inv.filter(function(x){return state.filter==='all'||x.cat===state.filter;});
- var h='<tr><th>Предмет</th><th>Тир</th>';
- if(state.showSell)h+='<th>Продажа (лучшая)</th>';
- if(state.showBuy)h+='<th>Покупка (лучшая)</th>';
- h+='<th>Кол-во</th><th>Моя цена</th><th></th></tr>';
- head.innerHTML=h;
+ head.innerHTML='<tr><th>Предмет</th><th>Тир</th><th>Цены</th><th>Кол-во</th><th>Моя цена</th><th></th></tr>';
  $('#invTable').style.display=rows.length?'table':'none';
  $('#invEmpty').style.display=rows.length?'none':'block';
  if(!rows.length)return;
@@ -409,20 +477,17 @@ function renderInv(){
   if(x.ench>0){var b=document.createElement('span');b.className='enchbadge e'+x.ench;b.textContent='@'+x.ench;td1.appendChild(b);}
   tr.appendChild(td1);
   var td2=document.createElement('td');td2.textContent=x.tier||'';tr.appendChild(td2);
-  if(state.showSell){
-   var ts=document.createElement('td');
-   var bs=bestSell(x.id);
-   if(bs){var sv=document.createElement('span');sv.className='priceval';sv.textContent=fmtNum(bs.price);ts.appendChild(sv);var sc=document.createElement('span');sc.className='pricecity';sc.textContent=cityName(bs.city);ts.appendChild(sc);}
-   else{ts.textContent='…';}
-   tr.appendChild(ts);
-  }
-  if(state.showBuy){
-   var tb=document.createElement('td');
-   var bb=bestBuy(x.id);
-   if(bb){var bv=document.createElement('span');bv.className='priceval';bv.textContent=fmtNum(bb.price);tb.appendChild(bv);var bc=document.createElement('span');bc.className='pricecity';bc.textContent=cityName(bb.city);tb.appendChild(bc);}
-   else{tb.textContent='…';}
-   tr.appendChild(tb);
-  }
+  var tdp=document.createElement('td');
+  var bs=document.createElement('button');bs.className='pbtn2';bs.textContent='Продажа';
+  bs.onmouseenter=function(e){showTip(x.id,'sell',e.clientX,e.clientY);};
+  bs.onmouseleave=hideTip;
+  bs.onclick=function(e){e.stopPropagation();showTip(x.id,'sell',e.clientX,e.clientY);};
+  var bb=document.createElement('button');bb.className='pbtn2';bb.textContent='Покупка';
+  bb.onmouseenter=function(e){showTip(x.id,'buy',e.clientX,e.clientY);};
+  bb.onmouseleave=hideTip;
+  bb.onclick=function(e){e.stopPropagation();showTip(x.id,'buy',e.clientX,e.clientY);};
+  tdp.appendChild(bs);tdp.appendChild(bb);
+  tr.appendChild(tdp);
   var td3=document.createElement('td');
   var qi=document.createElement('input');qi.type='number';qi.min='1';qi.value=x.qty;qi.className='qtyin';
   qi.onchange=function(){var v=Math.max(1,parseInt(qi.value,10)||1);x.qty=v;qi.value=v;saveInv();renderInv();};
@@ -454,8 +519,7 @@ function renderInv(){
  })(rows[i]);}
  if(anyPrice){
   var fr=document.createElement('tr');fr.className='footrow';
-  var cols=1+(state.showSell?1:0)+(state.showBuy?1:0);
-  var c1=document.createElement('td');c1.setAttribute('colspan',2+cols+1);c1.textContent='Итого по складу:';
+  var c1=document.createElement('td');c1.setAttribute('colspan',4);c1.textContent='Итого по складу:';
   fr.appendChild(c1);
   var c2=document.createElement('td');c2.textContent=fmtNum(total);fr.appendChild(c2);
   var c3=document.createElement('td');fr.appendChild(c3);
@@ -490,22 +554,7 @@ document.querySelectorAll('.filters button[data-f]').forEach(function(b){
   b.classList.add('active');state.filter=b.getAttribute('data-f');renderInv();
  });
 });
-function updPriceBtns(){
- $('#sellBtn').classList.toggle('active',state.showSell);
- $('#buyBtn').classList.toggle('active',state.showBuy);
- $('#refreshBtn').style.display=(state.showSell||state.showBuy)?'inline-block':'none';
-}
-$('#sellBtn').addEventListener('click',function(){
- state.showSell=!state.showSell;
- if(state.showSell)fetchPrices();
- updPriceBtns();renderInv();
-});
-$('#buyBtn').addEventListener('click',function(){
- state.showBuy=!state.showBuy;
- if(state.showBuy)fetchPrices();
- updPriceBtns();renderInv();
-});
-$('#refreshBtn').addEventListener('click',function(){fetchPrices(true);});
+$('#refreshBtn').addEventListener('click',function(){fetchPrices(true,function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);});});
 $('#tabInvBtn').addEventListener('click',function(){$('#tabInv').style.display='';$('#tabCraft').style.display='none';$('#tabInvBtn').classList.add('active');$('#tabCraftBtn').classList.remove('active');});
 $('#tabCraftBtn').addEventListener('click',function(){$('#tabInv').style.display='none';$('#tabCraft').style.display='block';$('#tabCraftBtn').classList.add('active');$('#tabInvBtn').classList.remove('active');});
 $('#checkBtn').addEventListener('click',function(){state.catalog='loading';loadCatalog();});
