@@ -46,7 +46,7 @@ h1{font-size:22px;margin-bottom:4px}
 .filters button.active{color:var(--text);border-color:var(--gold);background:var(--panel2)}
 .filters .mini{padding:3px 10px;font-size:11px}
 .filters .mini:disabled{opacity:.5;cursor:wait}
-#serverSel{background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px;font-size:12px}
+#serverSel,#invCitySel{background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px;font-size:12px}
 table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:10px;overflow:hidden}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
 th{color:var(--muted);font-weight:600;font-size:12px}
@@ -149,6 +149,16 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <button data-f="mat">Материалы</button>
 <button data-f="artefact">Артефакты</button>
 <button class="mini" id="refreshBtn">Обновить цены</button>
+<select id="invCitySel">
+<option value="">Город: не подтягивать</option>
+<option value="Bridgewatch">Бриджуотч</option>
+<option value="Lymhurst">Лимхерст</option>
+<option value="Martlock">Мартлок</option>
+<option value="Thetford">Тетфорд</option>
+<option value="Fort Sterling">Форт Стерлинг</option>
+<option value="Caerleon">Кэирлеон</option>
+<option value="Black Market">Чёрный рынок</option>
+</select>
 <select id="serverSel">
 <option value="east">Сервер: Европа</option>
 <option value="west">Сервер: Америка</option>
@@ -158,7 +168,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 
 <table id="invTable"><thead id="invHead"></thead><tbody id="invBody"></tbody><tfoot id="invFoot"></tfoot></table>
 <div class="empty" id="invEmpty" style="display:none">Склад пуст. Найдите предметы через поиск выше.</div>
-<p class="hint">Наведите на «Продажа» или «Покупка» в строке предмета — появится список цен по городам: цена по ордеру / средняя за неделю (сред.), самая выгодная подсвечена зелёным. Под городом — среднесуточный объём продаж за последнюю неделю (до 100/день — тёплым цветом, рынок жидкий). Фактическую стоимость вписывайте в колонку «Моя цена». Данные сохраняются автоматически.</p>
+<p class="hint">Наведите на «Продажа» или «Покупка» в строке предмета — появится список цен по городам: цена по ордеру / средняя за неделю (сред.), самая выгодная подсвечена зелёным. Под городом — среднесуточный объём продаж за последнюю неделю (до 100/день — тёплым цветом, рынок жидкий). В колонке «Моя цена» при добавлении предмета автоматически подставляется средняя цена за неделю из выбранного города (выбор над таблицей); цену всегда можно изменить вручную — останется ваша. Данные сохраняются автоматически.</p>
 </div>
 
 <div id="tabCraft">
@@ -191,7 +201,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <tbody id="craftBody"></tbody>
 <tfoot id="craftFoot"></tfoot>
 </table>
-<p class="hint">Рецепты — стандартные значения из игры. Переработка материалов: цепочка начинается с готового материала T3, дальше — сырьё каждого тира (тип минус 3). Зачарованный материал требует зачарованное сырьё того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. При крафте 1 штуки в колонке «Нужно» показывается полный рецептурный расход, а возврат учитывается только в себестоимости (строка «в цене»); с 2 штук возврат учитывается и в количестве, и в цене. Потребность на всё количество округляется вверх. Если на складе не хватает — красная «докупить» добавляет недостающее на склад. «Скрафтить» списывает компоненты (только если всего хватает). «Сохранить расчёт» переносит крафт на вкладку «Расчёты». Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную, компонент со склада с «Моей ценой» берётся оттуда. Цена продажи: для материалов — лучший покупной ордер по городам без Кэирлеона, для остального — Чёрный рынок. Рядом — среднесуточный объём продаж и средняя цена за последнюю неделю по тому же городу. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
+<p class="hint">Рецепты — стандартные значения из игры. Переработка материалов: цепочка начинается с готового материала T3, дальше — сырьё каждого тира (тип минус 3). Зачарованный материал требует зачарованное сырьё того же тира. Артефактная экипировка требует ещё и артефакт своего тира; возврат ресурсов на артефакт не действует. При крафте 1 штуки в колонке «Нужно» показывается полный рецептурный расход, а возврат учитывается только в себестоимости (строка «в цене»); с 2 штук возврат учитывается и в количестве, и в цене. Потребность на всё количество округляется вверх. Если на складе не хватает — красная «докупить» добавляет недостающее на склад. «Скрафтить» списывает компоненты (только если всего хватает). «Сохранить расчёт» переносит крафт на вкладку «Расчёты». Цены компонентов: минимальная цена продажи по городам; свою можно вписать вручную (сохранится), компонент со склада с «Моей ценой» берётся оттуда. Цена продажи: для материалов — лучший покупной ордер по городам без Кэирлеона, для остального — Чёрный рынок. Рядом — среднесуточный объём продаж и средняя цена за последнюю неделю по тому же городу. Выручка = цена × (1 − налог 8%, с премиумом 4%) × (1 − 2,5% при продаже ордером).</p>
 </div>
 
 <div id="tabCalc">
@@ -216,6 +226,10 @@ var CRAFT_OVER_KEY='albion_craft_over_v1';
 var CRAFT_CFG_KEY='albion_craft_cfg_v1';
 var CRAFT_SALE_KEY='albion_craft_sale_v1';
 var CALC_KEY='albion_calcs_v1';
+var INV_CITY_KEY='albion_inv_city_v1';
+var invCity='';
+try{invCity=localStorage.getItem(INV_CITY_KEY)||'';}catch(e){}
+function saveInvCity(){try{localStorage.setItem(INV_CITY_KEY,invCity);}catch(e){}}
 var SERVERS={
  east:{name:'Европа',base:'https://east.albion-online-data.com/api/v2/stats/'},
  west:{name:'Америка',base:'https://west.albion-online-data.com/api/v2/stats/'},
@@ -619,9 +633,9 @@ function addToInv(){
  var qty=Math.max(1,parseInt($('#qty').value,10)||1);
  var base=it.id;
  var id=buildEnchId(base,ench);
- addToInvById(id,base,qty);
+ addToInvById(id,base,qty,true);
 }
-function addToInvById(id,base,add){
+function addToInvById(id,base,add,autoPrice){
  var found=null;
  for(var i=0;i<inv.length;i++)if(inv[i].id===id){found=inv[i];break;}
  if(found){
@@ -630,7 +644,9 @@ function addToInvById(id,base,add){
   var b=base||stripEnch(id);
   var cat=classify(id);
   var ench=id.indexOf('@')>=0?parseInt(id.split('@')[1],10)||0:0;
-  inv.push({id:id,base:b,cat:cat||'mat',tier:tierOf(b),ench:ench,qty:add,myPrice:null,name:nameFor(b,ench)});
+  var nr={id:id,base:b,cat:cat||'mat',tier:tierOf(b),ench:ench,qty:add,myPrice:null,name:nameFor(b,ench)};
+  inv.push(nr);
+  if(autoPrice&&invCity)autofillPrice(nr);
  }
  saveInv();renderInv();renderCraft();renderCalcs();
 }
@@ -643,6 +659,35 @@ function subFromInvById(id,amount){
    if(inv[j].qty<=0)inv.splice(j,1);
   }
  }
+}
+function fetchItemAvg(id,city,cb){
+ var start=new Date(Date.now()-7*24*3600*1000);
+ var end=new Date();
+ function dstr(d){return d.toISOString().slice(0,10);}
+ var url=historyApi()+encodeURIComponent(id)+'?time-scale=24&qualities=1&dates='+dstr(start)+':'+dstr(end);
+ tryFetch(url,15000).then(function(txt){
+  var data=JSON.parse(txt);
+  var wsum=0,wc=0;
+  for(var i=0;i<(data||[]).length;i++){
+   var r=data[i];
+   if(r.item_id!==id||r.location!==city)continue;
+   var arr=(r.data||[]).slice(-7);
+   for(var j=0;j<arr.length;j++){
+    var cnt=arr[j].item_count||0;
+    var av=arr[j].avg_price||0;
+    if(av>0&&cnt>0){wsum+=av*cnt;wc+=cnt;}
+   }
+  }
+  cb(wc>0?wsum/wc:null);
+ }).catch(function(){cb(null);});
+}
+function autofillPrice(row){
+ fetchItemAvg(row.id,invCity,function(avg){
+  if(avg!=null&&inv.indexOf(row)>=0){
+   row.myPrice=Math.round(avg);
+   saveInv();renderInv();renderCraft();renderCalcs();
+  }
+ });
 }
 
 function fmtAge(dstr){
@@ -1582,6 +1627,11 @@ document.querySelectorAll('.filters button[data-f]').forEach(function(b){
   document.querySelectorAll('.filters button[data-f]').forEach(function(x){x.classList.remove('active');});
   b.classList.add('active');state.filter=b.getAttribute('data-f');renderInv();
  });
+});
+$('#invCitySel').value=invCity;
+$('#invCitySel').addEventListener('change',function(){
+ invCity=$('#invCitySel').value;
+ saveInvCity();
 });
 $('#serverSel').value=curServer;
 $('#serverSel').addEventListener('change',function(){
