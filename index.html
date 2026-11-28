@@ -40,10 +40,11 @@ h1{font-size:22px;margin-bottom:4px}
 #preview img{width:128px;height:128px}
 .pvname{font-size:15px;font-weight:600}
 .pvmeta{color:var(--muted);font-size:12px;margin-top:2px}
-.filters{display:flex;gap:8px;margin:14px 0 8px;flex-wrap:wrap}
+.filters{display:flex;gap:8px;margin:14px 0 8px;flex-wrap:wrap;align-items:center}
 .filters button{background:var(--panel);color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:13px}
 .filters button.active{color:var(--text);border-color:var(--gold);background:var(--panel2)}
 .filters .mini{padding:3px 10px;font-size:11px}
+#serverSel{background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px;font-size:12px}
 table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:10px;overflow:hidden}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
 th{color:var(--muted);font-weight:600;font-size:12px}
@@ -108,6 +109,11 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <button data-f="mat">Материалы</button>
 <button data-f="artefact">Артефакты</button>
 <button class="mini" id="refreshBtn">Обновить цены</button>
+<select id="serverSel">
+<option value="east">Сервер: Европа</option>
+<option value="west">Сервер: Америка</option>
+<option value="asia">Сервер: Азия</option>
+</select>
 </div>
 
 <table id="invTable"><thead id="invHead"></thead><tbody id="invBody"></tbody><tfoot id="invFoot"></tfoot></table>
@@ -123,10 +129,18 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 (function(){
 "use strict";
 var RENDER='https://render.albiononline.com/v1/item/';
-var PRICES_API='https://west.albion-online-data.com/api/v2/stats/prices/';
-var HISTORY_API='https://west.albion-online-data.com/api/v2/stats/history/';
 var CACHE_KEY='albion_cat_v3';
 var INV_KEY='albion_inv_v1';
+var SERVER_KEY='albion_server_v1';
+var SERVERS={
+ east:{name:'Европа',base:'https://east.albion-online-data.com/api/v2/stats/'},
+ west:{name:'Америка',base:'https://west.albion-online-data.com/api/v2/stats/'},
+ asia:{name:'Азия',base:'https://asia.albion-online-data.com/api/v2/stats/'}
+};
+var curServer='east';
+try{var savedSrv=localStorage.getItem(SERVER_KEY);if(savedSrv&&SERVERS[savedSrv])curServer=savedSrv;}catch(e){}
+function pricesApi(){return SERVERS[curServer].base+'prices/';}
+function historyApi(){return SERVERS[curServer].base+'history/';}
 var SOURCES=[
  'items.json',
  'https://cdn.jsdelivr.net/gh/ao-data/ao-bin-dumps@master/formatted/items.json',
@@ -401,22 +415,33 @@ function fetchPrices(force,cb){
  if(!inv.length){runPriceCbs();return;}
  state.pricesLoading=true;
  var ids=uniqueIds();
- var url=PRICES_API+ids.map(function(s){return encodeURIComponent(s);}).join(',')+'?qualities=1';
- tryFetch(url,15000).then(function(txt){
-  var data=JSON.parse(txt);
-  var map={};
-  for(var i=0;i<(data||[]).length;i++){
-   var r=data[i];
-   if(!r.item_id||!r.city)continue;
-   if(!map[r.item_id])map[r.item_id]={};
-   map[r.item_id][r.city]={city:r.city,sell:r.sell_price_min||0,buy:r.buy_price_max||0,sellDate:r.sell_price_min_date||null,buyDate:r.buy_price_max_date||null};
-  }
+ var map={};
+ var batches=[];
+ for(var i=0;i<ids.length;i+=20)batches.push(ids.slice(i,i+20));
+ function done(){
   var out={};
   for(var pid in map){out[pid]=[];for(var c in map[pid])out[pid].push(map[pid][c]);}
+  for(var k=0;k<ids.length;k++)if(!out[ids[k]])out[ids[k]]=[];
   state.prices=out;state.pricesTs=Date.now();
- }).catch(function(){state.pricesTs=Date.now();}).then(function(){
   state.pricesLoading=false;runPriceCbs();
+ }
+ if(!batches.length){done();return;}
+ var chain=Promise.resolve();
+ batches.forEach(function(batch){
+  chain=chain.then(function(){
+   var url=pricesApi()+batch.map(function(s){return encodeURIComponent(s);}).join(',')+'?qualities=1';
+   return tryFetch(url,15000).then(function(txt){
+    var data=JSON.parse(txt);
+    for(var i=0;i<(data||[]).length;i++){
+     var r=data[i];
+     if(!r.item_id||!r.city)continue;
+     if(!map[r.item_id])map[r.item_id]={};
+     map[r.item_id][r.city]={city:r.city,sell:r.sell_price_min||0,buy:r.buy_price_max||0,sellDate:r.sell_price_min_date||null,buyDate:r.buy_price_max_date||null};
+    }
+   }).catch(function(){});
+  });
  });
+ chain.then(done);
 }
 function runPriceCbs(){
  var cbs=priceCbs;priceCbs=[];
@@ -431,33 +456,40 @@ function fetchHistory(force,cb){
  if(!inv.length){runHistCbs();return;}
  state.historyLoading=true;
  var ids=uniqueIds();
- var url=HISTORY_API+ids.map(function(s){return encodeURIComponent(s);}).join(',')+'?time-scale=6&qualities=1';
- tryFetch(url,15000).then(function(txt){
-  var data=JSON.parse(txt);
-  var map={};
-  for(var i=0;i<(data||[]).length;i++){
-   var r=data[i];
-   if(!r.item_id||!r.location)continue;
-   var arr=r.data||[];
-   if(!map[r.item_id])map[r.item_id]={};
-   if(!arr.length){map[r.item_id][r.location]={vol:0,avg:0};continue;}
-   var last=arr[arr.length-1];
-   var cnt=last.item_count||0;
-   var av=last.avg_price||0;
-   if(!(av>0)){
-    var wsum=0,wc=0;
-    for(var j=0;j<arr.length;j++){
-     var c2=arr[j].item_count||0,a2=arr[j].avg_price||0;
-     if(a2>0&&c2>0){wsum+=a2*c2;wc+=c2;}
-    }
-    if(wc>0)av=wsum/wc;
-   }
-   map[r.item_id][r.location]={vol:cnt/7,avg:av};
-  }
+ var start=new Date(Date.now()-7*24*3600*1000);
+ var end=new Date();
+ function dstr(d){return d.toISOString().slice(0,10);}
+ var map={};
+ var batches=[];
+ for(var i=0;i<ids.length;i+=10)batches.push(ids.slice(i,i+10));
+ function done(){
   state.history=map;state.historyTs=Date.now();
- }).catch(function(){state.historyTs=Date.now();}).then(function(){
   state.historyLoading=false;runHistCbs();
+ }
+ if(!batches.length){done();return;}
+ var chain=Promise.resolve();
+ batches.forEach(function(batch){
+  chain=chain.then(function(){
+   var url=historyApi()+batch.map(function(s){return encodeURIComponent(s);}).join(',')+'?time-scale=24&qualities=1&dates='+dstr(start)+':'+dstr(end);
+   return tryFetch(url,15000).then(function(txt){
+    var data=JSON.parse(txt);
+    for(var i=0;i<(data||[]).length;i++){
+     var r=data[i];
+     if(!r.item_id||!r.location)continue;
+     var arr=(r.data||[]).slice(-7);
+     var wsum=0,wc=0,total=0;
+     for(var j=0;j<arr.length;j++){
+      var cnt=arr[j].item_count||0;total+=cnt;
+      var av=arr[j].avg_price||0;
+      if(av>0&&cnt>0){wsum+=av*cnt;wc+=cnt;}
+     }
+     if(!map[r.item_id])map[r.item_id]={};
+     map[r.item_id][r.location]={vol:total/7,avg:wc>0?wsum/wc:0};
+    }
+   }).catch(function(){});
+  });
  });
+ chain.then(done);
 }
 function runHistCbs(){
  var cbs=histCbs;histCbs=[];
@@ -625,6 +657,13 @@ document.querySelectorAll('.filters button[data-f]').forEach(function(b){
   document.querySelectorAll('.filters button[data-f]').forEach(function(x){x.classList.remove('active');});
   b.classList.add('active');state.filter=b.getAttribute('data-f');renderInv();
  });
+});
+$('#serverSel').value=curServer;
+$('#serverSel').addEventListener('change',function(){
+ curServer=$('#serverSel').value;
+ try{localStorage.setItem(SERVER_KEY,curServer);}catch(e){}
+ state.prices={};state.pricesTs=0;state.history={};state.historyTs=0;
+ if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);
 });
 $('#refreshBtn').addEventListener('click',function(){
  var rerender=function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);};
