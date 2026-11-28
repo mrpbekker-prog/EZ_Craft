@@ -157,7 +157,7 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <option value="Thetford">Тетфорд</option>
 <option value="Fort Sterling">Форт Стерлинг</option>
 <option value="Caerleon">Кэирлеон</option>
-
+<option value="Black Market">Чёрный рынок</option>
 </select>
 <select id="serverSel">
 <option value="east">Сервер: Европа</option>
@@ -230,8 +230,6 @@ var INV_CITY_KEY='albion_inv_city_v1';
 var invCity='';
 try{invCity=localStorage.getItem(INV_CITY_KEY)||'';}catch(e){}
 function saveInvCity(){try{localStorage.setItem(INV_CITY_KEY,invCity);}catch(e){}}
- if(invCity==='Black Market'){invCity='';saveInvCity();}
-
 var SERVERS={
  east:{name:'Европа',base:'https://east.albion-online-data.com/api/v2/stats/'},
  west:{name:'Америка',base:'https://west.albion-online-data.com/api/v2/stats/'},
@@ -1673,35 +1671,15 @@ $('#serverSel').addEventListener('change',function(){
  renderCraft();renderCalcs();
 });
 $('#refreshBtn').addEventListener('click',function(){
- if(!invCity){alert('Выберите город над таблицей — обновление подтягивает среднюю цену за неделю из выбранного города.');return;}
- if(!inv.length)return;
- var b=$('#refreshBtn');b.disabled=true;
- var items=inv.slice();
- var done=0,updated=0,failed=0;
- setStatus('loading','Обновление цен: 0 из '+items.length+'…');
- function next(){
-  if(done>=items.length){
-   b.disabled=false;
-   saveInv();renderInv();renderCraft();renderCalcs();
-   fetchPrices(true,function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);});
-   fetchHistory(true,function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);});
-   if(updated>0)setStatus('online','Обновлено цен: '+updated+' из '+items.length+(failed?' (нет данных по '+failed+')':''));
-   else setStatus('online','По этим предметам в городе нет данных за неделю — цены не изменены');
-   return;
-  }
-  var row=items[done];
-  fetchItemAvg(row.id,invCity,function(avg){
-   if(avg!=null){row.myPrice=Math.round(avg);updated++;}
-   else failed++;
-   done++;
-   setStatus('loading','Обновление цен: '+done+' из '+items.length+'…');
-   renderInv();
-   next();
-  });
+ try{
+  console.log('Попытка обновить цены');
+  var rerender=function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);};
+  fetchPrices(true,rerender);fetchHistory(true,rerender);
+  fetchCalcPrices(true,function(){renderCalcs();});
+ }catch(error){
+  console.error('Ошибка при обновлении:',error);
  }
- next();
 });
-
 $('#tabInvBtn').addEventListener('click',function(){$('#tabInv').style.display='';$('#tabCraft').style.display='none';$('#tabCalc').style.display='none';$('#tabInvBtn').classList.add('active');$('#tabCraftBtn').classList.remove('active');$('#tabCalcBtn').classList.remove('active');});
 $('#tabCraftBtn').addEventListener('click',function(){$('#tabInv').style.display='none';$('#tabCraft').style.display='block';$('#tabCalc').style.display='none';$('#tabCraftBtn').classList.add('active');$('#tabInvBtn').classList.remove('active');$('#tabCalcBtn').classList.remove('active');renderCraft();});
 $('#tabCalcBtn').addEventListener('click',function(){
