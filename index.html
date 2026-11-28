@@ -44,6 +44,7 @@ h1{font-size:22px;margin-bottom:4px}
 .filters button{background:var(--panel);color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:6px 14px;cursor:pointer;font-size:13px}
 .filters button.active{color:var(--text);border-color:var(--gold);background:var(--panel2)}
 .filters .mini{padding:3px 10px;font-size:11px}
+.filters .mini:disabled{opacity:.5;cursor:wait}
 #serverSel{background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:6px;font-size:12px}
 table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:10px;overflow:hidden}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
@@ -209,9 +210,9 @@ function uniqueIds(){
 
 function setStatus(mode,extra){
  var el=$('#status');el.className='status '+mode;
- if(mode==='loading'){el.textContent=extra||'Загрузка каталога предметов…';$('#checkBtn').style.display='none';}
- else if(mode==='online'){el.textContent=extra||('Каталог загружен: '+catalog.length+' предметов');$('#checkBtn').style.display='none';}
- else{el.textContent=extra||'Офлайн-режим: базовый список предметов (каталог недоступен)';$('#checkBtn').style.display='inline-block';}
+ if(mode==='loading'){el.textContent=extra||'Загрузка каталога предметов…';$('#checkBtn').style.display='none';$('#refreshBtn').disabled=true;}
+ else if(mode==='online'){el.textContent=extra||('Каталог загружен: '+catalog.length+' предметов');$('#checkBtn').style.display='none';$('#refreshBtn').disabled=false;}
+ else{el.textContent=extra||'Офлайн-режим: базовый список предметов (каталог недоступен)';$('#checkBtn').style.display='inline-block';$('#refreshBtn').disabled=false;}
 }
 
 function tryFetch(url,timeout){
@@ -666,8 +667,13 @@ $('#serverSel').addEventListener('change',function(){
  if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);
 });
 $('#refreshBtn').addEventListener('click',function(){
- var rerender=function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);};
- fetchPrices(true,rerender);fetchHistory(true,rerender);
+ try{
+  console.log('Попытка обновить цены');
+  var rerender=function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);};
+  fetchPrices(true,rerender);fetchHistory(true,rerender);
+ }catch(error){
+  console.error('Ошибка при обновлении:',error);
+ }
 });
 $('#tabInvBtn').addEventListener('click',function(){$('#tabInv').style.display='';$('#tabCraft').style.display='none';$('#tabInvBtn').classList.add('active');$('#tabCraftBtn').classList.remove('active');});
 $('#tabCraftBtn').addEventListener('click',function(){$('#tabInv').style.display='none';$('#tabCraft').style.display='block';$('#tabCraftBtn').classList.add('active');$('#tabInvBtn').classList.remove('active');});
