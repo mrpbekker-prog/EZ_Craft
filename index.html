@@ -158,7 +158,6 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <option value="Thetford">Тетфорд</option>
 <option value="Fort Sterling">Форт Стерлинг</option>
 <option value="Caerleon">Кэирлеон</option>
-
 </select>
 <select id="serverSel">
 <option value="east">Сервер: Европа</option>
@@ -231,7 +230,7 @@ var INV_CITY_KEY='albion_inv_city_v1';
 var invCity='';
 try{invCity=localStorage.getItem(INV_CITY_KEY)||'';}catch(e){}
 function saveInvCity(){try{localStorage.setItem(INV_CITY_KEY,invCity);}catch(e){}}
- if(invCity==='Black Market'){invCity='';saveInvCity();}
+if(invCity==='Black Market'){invCity='';saveInvCity();}
 
 var SERVERS={
  east:{name:'Европа',base:'https://east.albion-online-data.com/api/v2/stats/'},
@@ -303,11 +302,10 @@ var REFINE_RAW={4:2,5:3,6:4,7:5,8:5};
 // Броня: один ресурс своего семейства (шлем 8, броня 16, сапоги 8)
 var ARMOR_MAIN={PLATE:'METALBAR',LEATHER:'LEATHER',CLOTH:'CLOTH'};
 var ARMOR_Q={HEAD:8,ARMOR:16,SHOES:8};
-// Оф-хенды, сумки, плащи (всего 8 единиц; Orb/Quiver/Standard — сверить при случае)
-// Башенные щиты: Саркофаг (OFF_TOWERSHIELD_UNDEAD) и Лицелом (OFF_TOWERSHIELD_HELL) —
-// 4 доски + 4 слитка + фракционный артефакт (Ядро древнего щита / Кровавые шипы).
-// Авалонский (Astral Aegis), моргановский (Caitiff Shield) и кристальный (Unbreakable Ward)
-// варианты строятся от OFF_SHIELD, рецепт которого здесь уже есть.
+// Оф-хенды, сумки, плащи.
+// Башенные щиты (добавлено): Саркофаг = OFF_TOWERSHIELD_UNDEAD (Ядро древнего щита),
+// Лицелом = OFF_TOWERSHIELD_HELL (Кровавые шипы) — 4 доски + 4 слитка + фракционный артефакт.
+// Остальные фракционные щиты строятся от OFF_SHIELD, артефакт подставляется автоматически.
 var SMALL_TPL={
  'OFF_SHIELD':[['PLANKS',4],['METALBAR',4]],
  'OFF_TOWERSHIELD':[['PLANKS',4],['METALBAR',4]],
@@ -1355,7 +1353,7 @@ function renderCraft(){
  var unit=qty?total/qty:0;
  var costU=unit+feeU;
  var canCraft=totalShort===0;
- // исправлено: html объявлен — раньше без var в строгом режиме падала вся вкладка «Крафт»
+ // исправлено: html объявлен через var — раньше в строгом режиме вкладка «Крафт» падала с ReferenceError
  var html='<div class="crstitle"><img id="crsIcon" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="">'+prodName+' × '+fmtNum(qty)+(allPriced?'':' (не все цены известны)')+'</div>';
  html+='<div class="crsrow">Себестоимость 1 шт (ресурсы): <b>'+fmtNum(unit)+'</b></div>';
  if(feeU>0)html+='<div class="crsrow">Плата за крафт на 1 шт: <b>'+fmtNum(feeU)+'</b></div>';
@@ -1645,4 +1643,142 @@ function initCraftUI(){
  }
  $('#csearch').addEventListener('input',renderCSug);
  $('#csearch').addEventListener('focus',function(){if($('#csearch').value)renderCSug();});
- $('#
+ $('#csearch').addEventListener('keydown',function(e){
+  var open=$('#csug').style.display==='block'&&$('#csug').children.length;
+  if(e.key==='ArrowDown'&&open){e.preventDefault();state.chl=Math.min(state.chl+1,$('#csug').children.length-1);renderCSug();}
+  else if(e.key==='ArrowUp'&&open){e.preventDefault();state.chl=Math.max(state.chl-1,0);renderCSug();}
+  else if(e.key==='Enter'&&open&&state.chl>=0){e.preventDefault();selectCraft(state.cresults[state.chl]);}
+  else if(e.key==='Escape'){closeCSug();}
+ });
+ document.addEventListener('click',function(e){
+  if(!$('#csearchWrap').contains(e.target))closeCSug();
+ });
+ $('#csug').addEventListener('click',function(e){
+  var row=e.target.closest('.sugrow');
+  if(row)selectCraft(state.cresults[parseInt(row.getAttribute('data-i'),10)]);
+ });
+ $('#cench').addEventListener('change',function(){
+  if(state.csel){state.csel.ench=parseInt($('#cench').value,10)||0;updateCraftPreview();renderCraft();fetchCraftPrices(false);fetchCraftHistory(false);}
+ });
+ $('#craftQty').addEventListener('input',renderCraft);
+ rr.addEventListener('change',renderCraft);
+ var prem=$('#craftPrem'),fee=$('#craftFee');
+ prem.checked=!!craftCfg.prem;fee.value=craftCfg.fee||0;
+ prem.addEventListener('change',function(){craftCfg.prem=prem.checked;saveCraftCfg();renderCraft();renderCalcs();});
+ fee.addEventListener('input',function(){var v=parseFloat(fee.value);craftCfg.fee=(isNaN(v)||v<0)?0:v;saveCraftCfg();renderCraft();renderCalcs();});
+ var order=$('#craftOrder');
+ order.checked=!!craftCfg.order;
+ order.addEventListener('change',function(){craftCfg.order=order.checked;saveCraftCfg();renderCraft();renderCalcs();});
+ $('#craftLoadBtn').addEventListener('click',function(){
+  var b=$('#craftLoadBtn');b.disabled=true;
+  fetchCraftPrices(true,function(){b.disabled=false;renderCraft();});
+  fetchCraftHistory(true,function(){renderCraft();});
+ });
+}
+
+$('#search').addEventListener('input',function(){renderSug();});
+$('#search').addEventListener('focus',function(){if($('#search').value)renderSug();});
+$('#search').addEventListener('keydown',function(e){
+ var open=$('#sug').style.display==='block'&&$('#sug').children.length;
+ if(e.key==='ArrowDown'&&open){e.preventDefault();state.hl=Math.min(state.hl+1,$('#sug').children.length-1);renderSug();}
+ else if(e.key==='ArrowUp'&&open){e.preventDefault();state.hl=Math.max(state.hl-1,0);renderSug();}
+ else if(e.key==='Enter'){
+  if(open&&state.hl>=0){e.preventDefault();selectItem(state.results[state.hl]);}
+  else if(!open){e.preventDefault();addToInv();}
+ }
+ else if(e.key==='Escape'){closeSug();}
+});
+document.addEventListener('click',function(e){
+ if(!$('#searchWrap').contains(e.target))closeSug();
+});
+$('#sug').addEventListener('click',function(e){
+ var row=e.target.closest('.sugrow');
+ if(row)selectItem(state.results[parseInt(row.getAttribute('data-i'),10)]);
+});
+$('#ench').addEventListener('change',updatePreview);
+$('#addBtn').addEventListener('click',function(){addToInv();});
+document.querySelectorAll('.filters button[data-f]').forEach(function(b){
+ b.addEventListener('click',function(){
+  document.querySelectorAll('.filters button[data-f]').forEach(function(x){x.classList.remove('active');});
+  b.classList.add('active');state.filter=b.getAttribute('data-f');renderInv();
+ });
+});
+$('#invCitySel').value=invCity;
+$('#invCitySel').addEventListener('change',function(){
+ invCity=$('#invCitySel').value;
+ saveInvCity();
+});
+$('#serverSel').value=curServer;
+$('#serverSel').addEventListener('change',function(){
+ curServer=$('#serverSel').value;
+ try{localStorage.setItem(SERVER_KEY,curServer);}catch(e){}
+ state.prices={};state.pricesTs=0;state.history={};state.historyTs=0;
+ craftPrices={};craftPricesTs=0;craftHist={};craftHistTs=0;
+ calcPrices={};calcPricesTs=0;
+ if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);
+ renderCraft();renderCalcs();
+});
+$('#refreshBtn').addEventListener('click',function(){
+ if(!invCity){alert('Выберите город над таблицей — обновление подтягивает среднюю цену за неделю из выбранного города.');return;}
+ if(!inv.length)return;
+ var b=$('#refreshBtn');b.disabled=true;
+ var items=inv.slice();
+ var done=0,updated=0,failed=0;
+ setStatus('loading','Обновление цен: 0 из '+items.length+'…');
+ function next(){
+  if(done>=items.length){
+   b.disabled=false;
+   saveInv();renderInv();renderCraft();renderCalcs();
+   fetchPrices(true,function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);});
+   fetchHistory(true,function(){if(state.tip.id)showTip(state.tip.id,state.tip.kind,state.tip.x,state.tip.y);});
+   if(updated>0)setStatus('online','Обновлено цен: '+updated+' из '+items.length+(failed?' (нет данных по '+failed+')':''));
+   else setStatus('online','По этим предметам в городе нет данных за неделю — цены не изменены');
+   return;
+  }
+  var row=items[done];
+  fetchItemAvg(row.id,invCity,function(avg){
+   if(avg!=null){row.myPrice=Math.round(avg);updated++;}
+   else failed++;
+   done++;
+   setStatus('loading','Обновление цен: '+done+' из '+items.length+'…');
+   renderInv();
+   next();
+  });
+ }
+ next();
+});
+
+$('#tabInvBtn').addEventListener('click',function(){$('#tabInv').style.display='';$('#tabCraft').style.display='none';$('#tabCalc').style.display='none';$('#tabInvBtn').classList.add('active');$('#tabCraftBtn').classList.remove('active');$('#tabCalcBtn').classList.remove('active');});
+$('#tabCraftBtn').addEventListener('click',function(){$('#tabInv').style.display='none';$('#tabCraft').style.display='block';$('#tabCalc').style.display='none';$('#tabCraftBtn').classList.add('active');$('#tabInvBtn').classList.remove('active');$('#tabCalcBtn').classList.remove('active');renderCraft();});
+$('#tabCalcBtn').addEventListener('click',function(){
+ $('#tabInv').style.display='none';$('#tabCraft').style.display='none';$('#tabCalc').style.display='block';
+ $('#tabCalcBtn').classList.add('active');$('#tabInvBtn').classList.remove('active');$('#tabCraftBtn').classList.remove('active');
+ if(!calcPricesFresh()&&!calcLoading){fetchCalcPrices(false,function(){renderCalcs();});}
+ renderCalcs();
+});
+$('#calcRefresh').addEventListener('click',function(){
+ var b=$('#calcRefresh');b.disabled=true;
+ fetchCalcPrices(true,function(){b.disabled=false;renderCalcs();});
+});
+$('#checkBtn').addEventListener('click',function(){state.catalog='loading';loadCatalog();});
+
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
+ navigator.serviceWorker.register('./sw.js').catch(function(){});
+}
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){
+ e.preventDefault();deferredPrompt=e;$('#installBtn').style.display='inline-block';
+});
+$('#installBtn').addEventListener('click',function(){
+ if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;$('#installBtn').style.display='none';}
+});
+
+loadInv();renderInv();
+loadCalcs();renderCalcs();
+initCraftUI();renderCraft();
+if(!loadCache())loadCatalog();
+setInterval(function(){if(state.catalog==='offline')loadCatalog();},90000);
+})();
+</script>
+</body>
+</html>
