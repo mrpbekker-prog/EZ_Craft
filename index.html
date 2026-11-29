@@ -327,6 +327,9 @@ var TOOL_TPL={
 // (20 слитков + 12 ткани + Нарушенные клятвы). Булава инкуба (MAIN_MACE_HELL),
 // Булава Камланна (2H_MACE_MORGANA) и Грозовой монарх (MAIN_MACE_CRYSTAL)
 // строятся от базовых рецептов MAIN_MACE / 2H_MACE — артефакт подставляется автоматически.
+// Чекан = 2H_POLEHAMMER: 20 слитков + 12 ткани, без артефакта.
+// Молоты кузни = 2H_DUALHAMMER_HELL: 20 слитков + 12 ткани + Головки адского молота.
+// Хранитель рощи = 2H_RAM_KEEPER (внутренний ID молота 2H_RAM): 20 слитков + 12 ткани + Резной брус.
 var WPN_TPL={
  'MAIN_SWORD':[['METALBAR',16],['LEATHER',8]], // + Клинок бесконечности = MAIN_SWORD_CRYSTAL
  'MAIN_AXE':[['METALBAR',16],['PLANKS',8]],
@@ -370,7 +373,10 @@ var WPN_TPL={
  '2H_SCYTHE':[['METALBAR',20],['PLANKS',12]], // Косы: Адская коса (2H_SCYTHE_HELL) и Хрустальный жнец (2H_SCYTHE_CRYSTAL)
  '2H_FLAIL':[['METALBAR',20],['CLOTH',12]], // Моргенштерн (Morning Star), артефакта нет
  'MAIN_ROCKMACE':[['METALBAR',16],['CLOTH',8]], // Каменная булава (MAIN_ROCKMACE_KEEPER) + Рунический камень
- '2H_DUALMACE':[['METALBAR',20],['CLOTH',12]] // Хранители клятвы (2H_DUALMACE_AVALON) + Нарушенные клятвы
+ '2H_DUALMACE':[['METALBAR',20],['CLOTH',12]], // Хранители клятвы (2H_DUALMACE_AVALON) + Нарушенные клятвы
+ '2H_POLEHAMMER':[['METALBAR',20],['CLOTH',12]], // Чекан: 20 слитков + 12 ткани, без артефакта
+ '2H_DUALHAMMER_HELL':[['METALBAR',20],['CLOTH',12]], // Молоты кузни: 20 слитков + 12 ткани + Головки адского молота
+ '2H_RAM_KEEPER':[['METALBAR',20],['CLOTH',12]] // Хранитель рощи (внутр. ID 2H_RAM): 20 слитков + 12 ткани + Резной брус
 };
 // Устаревший ID клеймора оставлен как fallback (в актуальном каталоге его нет)
 WPN_TPL['2H_SWORD']=[['METALBAR',20],['LEATHER',12]];
