@@ -322,11 +322,16 @@ var TOOL_TPL={
 // Оружие: свой рецепт у каждого типа (проверено по базе albiononline2d, версия 28–29)
 // Фракционные варианты с особым рецептом задаются ключом с суффиксом фракции:
 // 2H_CLEAVER_HELL (меч резни) — кожа вместо досок; артефакт при этом T4_ARTEFACT_2H_CLEAVER_HELL
+// Булавы: Моргенштерн = 2H_FLAIL (без артефакта); Каменная булава = MAIN_ROCKMACE_KEEPER
+// (16 слитков + 8 ткани + Рунический камень); Хранители клятвы = 2H_DUALMACE_AVALON
+// (20 слитков + 12 ткани + Нарушенные клятвы). Булава инкуба (MAIN_MACE_HELL),
+// Булава Камланна (2H_MACE_MORGANA) и Грозовой монарх (MAIN_MACE_CRYSTAL)
+// строятся от базовых рецептов MAIN_MACE / 2H_MACE — артефакт подставляется автоматически.
 var WPN_TPL={
  'MAIN_SWORD':[['METALBAR',16],['LEATHER',8]], // + Клинок бесконечности = MAIN_SWORD_CRYSTAL
  'MAIN_AXE':[['METALBAR',16],['PLANKS',8]],
  'MAIN_HAMMER':[['METALBAR',24]],
- 'MAIN_MACE':[['METALBAR',16],['CLOTH',8]],
+ 'MAIN_MACE':[['METALBAR',16],['CLOTH',8]], // + Булава инкуба = MAIN_MACE_HELL, Грозовой монарх = MAIN_MACE_CRYSTAL
  'MAIN_DAGGER':[['METALBAR',12],['LEATHER',12]],
  'MAIN_SPEAR':[['PLANKS',16],['METALBAR',8]],
  'MAIN_SCIMITAR':[['METALBAR',16],['LEATHER',8]], // + Королевский меч = MAIN_SCIMITAR_MORGANA (Clarent Blade)
@@ -340,7 +345,7 @@ var WPN_TPL={
  '2H_DUALSWORD':[['METALBAR',20],['LEATHER',12]], // Парные мечи
  '2H_DUALSCIMITAR':[['METALBAR',20],['LEATHER',12]], // + Парные галатины = 2H_DUALSCIMITAR_UNDEAD
  '2H_AXE':[['METALBAR',20],['PLANKS',12]],
- '2H_MACE':[['METALBAR',20],['CLOTH',12]],
+ '2H_MACE':[['METALBAR',20],['CLOTH',12]], // Тяжёлая булава; + Булава Камланна = 2H_MACE_MORGANA
  '2H_HAMMER':[['METALBAR',20],['CLOTH',12]],
  '2H_SPEAR':[['PLANKS',20],['METALBAR',12]],
  '2H_QUARTERSTAFF':[['LEATHER',20],['METALBAR',12]],
@@ -362,7 +367,10 @@ var WPN_TPL={
  '2H_CLEAVER':[['METALBAR',16],['PLANKS',8]], // Боевой топор
  '2H_CLEAVER_HELL':[['METALBAR',20],['LEATHER',12]], // Меч резни — особый рецепт (кожа вместо досок)
  '2H_DUALAXE':[['METALBAR',20],['PLANKS',12]], // Медвежьи лапы (2H_DUALAXE_KEEPER): 20 слитков + 12 досок + артефакт Хранителя
- '2H_SCYTHE':[['METALBAR',20],['PLANKS',12]] // Косы: Адская коса (2H_SCYTHE_HELL) и Хрустальный жнец (2H_SCYTHE_CRYSTAL)
+ '2H_SCYTHE':[['METALBAR',20],['PLANKS',12]], // Косы: Адская коса (2H_SCYTHE_HELL) и Хрустальный жнец (2H_SCYTHE_CRYSTAL)
+ '2H_FLAIL':[['METALBAR',20],['CLOTH',12]], // Моргенштерн (Morning Star), артефакта нет
+ 'MAIN_ROCKMACE':[['METALBAR',16],['CLOTH',8]], // Каменная булава (MAIN_ROCKMACE_KEEPER) + Рунический камень
+ '2H_DUALMACE':[['METALBAR',20],['CLOTH',12]] // Хранители клятвы (2H_DUALMACE_AVALON) + Нарушенные клятвы
 };
 // Устаревший ID клеймора оставлен как fallback (в актуальном каталоге его нет)
 WPN_TPL['2H_SWORD']=[['METALBAR',20],['LEATHER',12]];
@@ -705,7 +713,7 @@ function addToInv(){
   if(!res.length){alert('Сначала выберите предмет из списка');return;}
   it=res[0];state.selected=it;
  }
- var ench=it.cat==='artefact'?0:parseInt($('#ench').value,10);
+ var ench=it.cat==='artefact'?0:parseInt($('#ench').value,10)||1;
  var qty=Math.max(1,parseInt($('#qty').value,10)||1);
  var base=it.id;
  var id=buildEnchId(base,ench);
