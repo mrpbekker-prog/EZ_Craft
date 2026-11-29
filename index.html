@@ -273,7 +273,7 @@ var OFFLINE=[
 
 var RES_SET={ORE:1,WOOD:1,HIDE:1,FIBER:1,ROCK:1};
 var MAT_SET={CLOTH:1,LEATHER:1,METALBAR:1,PLANKS:1,STONEBLOCK:1};
-var FACT_RE=/(?:_(HELL|UNDEAD|AVALON|MORGANA|KEEPER|FEY))$/;
+var FACT_RE=/(?:_(HELL|UNDEAD|AVALON|MORGANA|KEEPER|FEY|CRYSTAL))$/;
 // Королевские вещи: готовая базовая вещь слота + королевские знаки (знаки и базовая вещь не возвращаются RRR)
 var ROYAL_SIGIL_Q={4:2,5:4,6:8,7:8,8:8}; // голова/обувь; для нагрудника ×2
 var ROYAL_TIER_RU={4:'знаток',5:'эксперт',6:'мастер',7:'магистр',8:'старейшина'};
@@ -320,20 +320,25 @@ var TOOL_TPL={
  'FISHINGROD':[['PLANKS',6],['CLOTH',2]]
 };
 // Оружие: свой рецепт у каждого типа (проверено по базе albiononline2d, версия 28–29)
+// Фракционные варианты с особым рецептом задаются ключом с суффиксом фракции:
+// 2H_CLEAVER_HELL (меч резни) — кожа вместо досок; артефакт при этом T4_ARTEFACT_2H_CLEAVER_HELL
 var WPN_TPL={
- 'MAIN_SWORD':[['METALBAR',16],['LEATHER',8]],
+ 'MAIN_SWORD':[['METALBAR',16],['LEATHER',8]], // + Клинок бесконечности = MAIN_SWORD_CRYSTAL
  'MAIN_AXE':[['METALBAR',16],['PLANKS',8]],
  'MAIN_HAMMER':[['METALBAR',24]],
  'MAIN_MACE':[['METALBAR',16],['CLOTH',8]],
  'MAIN_DAGGER':[['METALBAR',12],['LEATHER',12]],
  'MAIN_SPEAR':[['PLANKS',16],['METALBAR',8]],
+ 'MAIN_SCIMITAR':[['METALBAR',16],['LEATHER',8]], // + Королевский меч = MAIN_SCIMITAR_MORGANA (Clarent Blade)
  'MAIN_FIRESTAFF':[['PLANKS',16],['METALBAR',8]],
  'MAIN_FROSTSTAFF':[['PLANKS',16],['METALBAR',8]],
  'MAIN_HOLYSTAFF':[['PLANKS',16],['CLOTH',8]],
  'MAIN_ARCANESTAFF':[['PLANKS',16],['METALBAR',8]],
  'MAIN_NATURESTAFF':[['PLANKS',16],['CLOTH',8]],
  'MAIN_CURSEDSTAFF':[['PLANKS',16],['METALBAR',8]],
- '2H_SWORD':[['METALBAR',20],['LEATHER',12]],
+ '2H_CLAYMORE':[['METALBAR',20],['LEATHER',12]], // Клеймор; + Царетворец = 2H_CLAYMORE_AVALON
+ '2H_DUALSWORD':[['METALBAR',20],['LEATHER',12]], // Парные мечи
+ '2H_DUALSCIMITAR':[['METALBAR',20],['LEATHER',12]], // + Парные галатины = 2H_DUALSCIMITAR_UNDEAD
  '2H_AXE':[['METALBAR',20],['PLANKS',12]],
  '2H_MACE':[['METALBAR',20],['CLOTH',12]],
  '2H_HAMMER':[['METALBAR',20],['CLOTH',12]],
@@ -353,8 +358,12 @@ var WPN_TPL={
  '2H_IRONCLADSTAFF':[['LEATHER',20],['METALBAR',12]],
  '2H_SOULSCYTHE':[['LEATHER',20],['METALBAR',12]],
  '2H_GAUNTLET':[['PLANKS',16],['LEATHER',16]],
- '2H_DAGGERPAIR':[['METALBAR',20],['LEATHER',12]]
+ '2H_DAGGERPAIR':[['METALBAR',20],['LEATHER',12]],
+ '2H_CLEAVER':[['METALBAR',16],['PLANKS',8]], // Боевой топор
+ '2H_CLEAVER_HELL':[['METALBAR',20],['LEATHER',12]] // Меч резни — особый рецепт (кожа вместо досок)
 };
+// Устаревший ID клеймора оставлен как fallback (в актуальном каталоге его нет)
+WPN_TPL['2H_SWORD']=[['METALBAR',20],['LEATHER',12]];
 var RR_OPTS=[
  {v:0.152,label:'Без фокуса (15,2%)'},
  {v:0.248,label:'Бонус-город без фокуса (24,8%)'},
@@ -1058,13 +1067,15 @@ function recipeFor(base,ench){
   if(!main)return null;
   return res([[main,ARMOR_Q[fam]]]);
  }
- if(SMALL_TPL[ar])return res(SMALL_TPL[ar]);
- var tr=ar.replace(/^2H_TOOL_/,'');
- if(tr!==ar||ar.indexOf('TOOL_')===0){
+ // Фракционный рецепт с особым составом проверяем раньше базового
+ var arf=(fact&&WPN_TPL[ar+'_'+fact])?ar+'_'+fact:ar;
+ if(SMALL_TPL[arf])return res(SMALL_TPL[arf]);
+ var tr=arf.replace(/^2H_TOOL_/,'');
+ if(tr!==arf||arf.indexOf('TOOL_')===0){
   var tt=TOOL_TPL[tr.replace(/^TOOL_/,'')];
   if(tt)return res(tt);
  }
- if(WPN_TPL[ar])return res(WPN_TPL[ar]);
+ if(WPN_TPL[arf])return res(WPN_TPL[arf]);
  return null;
 }
 function craftPriceFor(cid,cbid,ench){
