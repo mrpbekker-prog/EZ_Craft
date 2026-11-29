@@ -319,7 +319,7 @@ var TOOL_TPL={
  'KNIFE':[['PLANKS',6],['LEATHER',2]],
  'FISHINGROD':[['PLANKS',6],['CLOTH',2]]
 };
-// Оружие: свой рецепт у каждого типа (проверено по базе albiononline2d, версия 28–29)
+// Оружие: свой рецепт у каждого типа (проверено по базе albiononline2d, версия 29.020.1)
 // Фракционные варианты с особым рецептом задаются ключом с суффиксом фракции:
 // 2H_CLEAVER_HELL (меч резни) — кожа вместо досок; артефакт при этом T4_ARTEFACT_2H_CLEAVER_HELL
 // Булавы: Моргенштерн = 2H_FLAIL (без артефакта); Каменная булава = MAIN_ROCKMACE_KEEPER
@@ -330,6 +330,17 @@ var TOOL_TPL={
 // Чекан = 2H_POLEHAMMER: 20 слитков + 12 ткани, без артефакта.
 // Молоты кузни = 2H_DUALHAMMER_HELL: 20 слитков + 12 ткани + Головки адского молота.
 // Хранитель рощи = 2H_RAM_KEEPER (внутренний ID молота 2H_RAM): 20 слитков + 12 ткани + Резной брус.
+// Кулаки (War Gloves): три базовые линии с одинаковым рецептом 12 слитков + 20 кожи, без артефакта:
+// SET1 «Перчатки крушителя» (Brawler Gloves), SET2 «Боевые наручи» (Battle Bracers),
+// SET3 «Шипастые рукавицы» (Spiked Gauntlets) — суффикс _SET отбрасывается при поиске рецепта.
+// Фракционные кулаки — тот же рецепт + артефакт: Медвежьи перчатки = 2H_KNUCKLES_KEEPER
+// (Останки медвежьего хранителя), Адские длани = 2H_KNUCKLES_HELL (Отрубленные рога демонов),
+// Вороний цестус = 2H_KNUCKLES_MORGANA (Искажённая воронья пластина),
+// Кулаки Авалона = 2H_KNUCKLES_AVALON (Повреждённые авалонские перчатки),
+// Силовые наручи = 2H_KNUCKLES_CRYSTAL (Кристалл силового импульса).
+// Артефакт подставляется автоматически по суффиксу фракции.
+// Удалённые из игры предметы не включаются в каталог: «Черные перчатки» (Black Hands,
+// 2H_IRONGAUNTLETS и его фракционные варианты) убраны в обновлении Lands Awakened.
 var WPN_TPL={
  'MAIN_SWORD':[['METALBAR',16],['LEATHER',8]], // + Клинок бесконечности = MAIN_SWORD_CRYSTAL
  'MAIN_AXE':[['METALBAR',16],['PLANKS',8]],
@@ -376,7 +387,8 @@ var WPN_TPL={
  '2H_DUALMACE':[['METALBAR',20],['CLOTH',12]], // Хранители клятвы (2H_DUALMACE_AVALON) + Нарушенные клятвы
  '2H_POLEHAMMER':[['METALBAR',20],['CLOTH',12]], // Чекан: 20 слитков + 12 ткани, без артефакта
  '2H_DUALHAMMER_HELL':[['METALBAR',20],['CLOTH',12]], // Молоты кузни: 20 слитков + 12 ткани + Головки адского молота
- '2H_RAM_KEEPER':[['METALBAR',20],['CLOTH',12]] // Хранитель рощи (внутр. ID 2H_RAM): 20 слитков + 12 ткани + Резной брус
+ '2H_RAM_KEEPER':[['METALBAR',20],['CLOTH',12]], // Хранитель рощи (внутр. ID 2H_RAM): 20 слитков + 12 ткани + Резной брус
+ '2H_KNUCKLES':[['METALBAR',12],['LEATHER',20]] // Все кулаки: 12 слитков + 20 кожи; фракционным добавляется артефакт
 };
 // Устаревший ID клеймора оставлен как fallback (в актуальном каталоге его нет)
 WPN_TPL['2H_SWORD']=[['METALBAR',20],['LEATHER',12]];
@@ -423,8 +435,14 @@ function applyIcon(img,cands,size,cb){
  };
  img.src=iconUrl(cands[0],size);
 }
+// Предметы, удалённые из игры (в дампах ещё остались): «Черные перчатки» (Black Hands,
+// семейство 2H_IRONGAUNTLETS) убраны в Lands Awakened — в каталог и поиск не попадают.
+function isRemovedItem(base){
+ return base.indexOf('IRONGAUNTLET')>=0;
+}
 function classify(rawId){
  var base=stripEnch(rawId);
+ if(isRemovedItem(base))return null;
  if(/^QUESTITEM_TOKEN_ROYAL_T[4-8]$/.test(base))return 'artefact';
  if(!/^T[4-8]_/.test(base))return null;
  if(base.indexOf('_ARTEFACT_')>=0)return 'artefact';
