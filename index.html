@@ -158,7 +158,6 @@ td img{width:40px;height:40px;vertical-align:middle;margin-right:8px}
 <option value="Thetford">Тетфорд</option>
 <option value="Fort Sterling">Форт Стерлинг</option>
 <option value="Caerleon">Кэирлеон</option>
-
 </select>
 <select id="serverSel">
 <option value="east">Сервер: Европа</option>
@@ -231,7 +230,7 @@ var INV_CITY_KEY='albion_inv_city_v1';
 var invCity='';
 try{invCity=localStorage.getItem(INV_CITY_KEY)||'';}catch(e){}
 function saveInvCity(){try{localStorage.setItem(INV_CITY_KEY,invCity);}catch(e){}}
- if(invCity==='Black Market'){invCity='';saveInvCity();}
+if(invCity==='Black Market'){invCity='';saveInvCity();}
 
 var SERVERS={
  east:{name:'Европа',base:'https://east.albion-online-data.com/api/v2/stats/'},
@@ -268,7 +267,11 @@ var OFFLINE=[
  {id:'T7_ARTEFACT_2H_LONGBOW_UNDEAD',ru:'Артефакт: 2h longbow — нежить (T7)',cat:'artefact',tier:'T7'},
  {id:'T8_ARTEFACT_2H_LONGBOW_UNDEAD',ru:'Артефакт: 2h longbow — нежить (T8)',cat:'artefact',tier:'T8'},
  {id:'T4_ARTEFACT_2H_HOLYSTAFF_HELL',ru:'Артефакт: 2h holystaff — ад (T4)',cat:'artefact',tier:'T4'},
- {id:'T8_ARTEFACT_2H_HOLYSTAFF_HELL',ru:'Артефакт: 2h holystaff — ад (T8)',cat:'artefact',tier:'T8'}
+ {id:'T8_ARTEFACT_2H_HOLYSTAFF_HELL',ru:'Артефакт: 2h holystaff — ад (T8)',cat:'artefact',tier:'T8'},
+ {id:'T4_OFF_TOWERSHIELD_UNDEAD',ru:'Саркофаг (T4)',cat:'gear',tier:'T4'},{id:'T5_OFF_TOWERSHIELD_UNDEAD',ru:'Саркофаг (T5)',cat:'gear',tier:'T5'},{id:'T6_OFF_TOWERSHIELD_UNDEAD',ru:'Саркофаг (T6)',cat:'gear',tier:'T6'},{id:'T7_OFF_TOWERSHIELD_UNDEAD',ru:'Саркофаг (T7)',cat:'gear',tier:'T7'},{id:'T8_OFF_TOWERSHIELD_UNDEAD',ru:'Саркофаг (T8)',cat:'gear',tier:'T8'},
+ {id:'T4_OFF_TOWERSHIELD_HELL',ru:'Лицелом (T4)',cat:'gear',tier:'T4'},{id:'T5_OFF_TOWERSHIELD_HELL',ru:'Лицелом (T5)',cat:'gear',tier:'T5'},{id:'T6_OFF_TOWERSHIELD_HELL',ru:'Лицелом (T6)',cat:'gear',tier:'T6'},{id:'T7_OFF_TOWERSHIELD_HELL',ru:'Лицелом (T7)',cat:'gear',tier:'T7'},{id:'T8_OFF_TOWERSHIELD_HELL',ru:'Лицелом (T8)',cat:'gear',tier:'T8'},
+ {id:'T4_ARTEFACT_OFF_TOWERSHIELD_UNDEAD',ru:'Артефакт: Ядро древнего щита (T4)',cat:'artefact',tier:'T4'},{id:'T5_ARTEFACT_OFF_TOWERSHIELD_UNDEAD',ru:'Артефакт: Ядро древнего щита (T5)',cat:'artefact',tier:'T5'},{id:'T6_ARTEFACT_OFF_TOWERSHIELD_UNDEAD',ru:'Артефакт: Ядро древнего щита (T6)',cat:'artefact',tier:'T6'},{id:'T7_ARTEFACT_OFF_TOWERSHIELD_UNDEAD',ru:'Артефакт: Ядро древнего щита (T7)',cat:'artefact',tier:'T7'},{id:'T8_ARTEFACT_OFF_TOWERSHIELD_UNDEAD',ru:'Артефакт: Ядро древнего щита (T8)',cat:'artefact',tier:'T8'},
+ {id:'T4_ARTEFACT_OFF_TOWERSHIELD_HELL',ru:'Артефакт: Кровавые шипы (T4)',cat:'artefact',tier:'T4'},{id:'T5_ARTEFACT_OFF_TOWERSHIELD_HELL',ru:'Артефакт: Кровавые шипы (T5)',cat:'artefact',tier:'T5'},{id:'T6_ARTEFACT_OFF_TOWERSHIELD_HELL',ru:'Артефакт: Кровавые шипы (T6)',cat:'artefact',tier:'T6'},{id:'T7_ARTEFACT_OFF_TOWERSHIELD_HELL',ru:'Артефакт: Кровавые шипы (T7)',cat:'artefact',tier:'T7'},{id:'T8_ARTEFACT_OFF_TOWERSHIELD_HELL',ru:'Артефакт: Кровавые шипы (T8)',cat:'artefact',tier:'T8'}
 ];
 
 var RES_SET={ORE:1,WOOD:1,HIDE:1,FIBER:1,ROCK:1};
@@ -299,9 +302,13 @@ var REFINE_RAW={4:2,5:3,6:4,7:5,8:5};
 // Броня: один ресурс своего семейства (шлем 8, броня 16, сапоги 8)
 var ARMOR_MAIN={PLATE:'METALBAR',LEATHER:'LEATHER',CLOTH:'CLOTH'};
 var ARMOR_Q={HEAD:8,ARMOR:16,SHOES:8};
-// Оф-хенды, сумки, плащи (всего 8 единиц; Orb/Quiver/Standard — сверить при случае)
+// Оф-хенды, сумки, плащи.
+// Башенные щиты (добавлено): Саркофаг = OFF_TOWERSHIELD_UNDEAD (Ядро древнего щита),
+// Лицелом = OFF_TOWERSHIELD_HELL (Кровавые шипы) — 4 доски + 4 слитка + фракционный артефакт.
+// Остальные фракционные щиты строятся от OFF_SHIELD, артефакт подставляется автоматически.
 var SMALL_TPL={
  'OFF_SHIELD':[['PLANKS',4],['METALBAR',4]],
+ 'OFF_TOWERSHIELD':[['PLANKS',4],['METALBAR',4]],
  'OFF_TORCH':[['PLANKS',4],['CLOTH',4]],
  'OFF_BOOK':[['CLOTH',4],['LEATHER',4]],
  'OFF_ORB':[['CLOTH',4],['METALBAR',4]],
@@ -751,7 +758,8 @@ function addToInv(){
   if(!res.length){alert('Сначала выберите предмет из списка');return;}
   it=res[0];state.selected=it;
  }
- var ench=it.cat==='artefact'?0:parseInt($('#ench').value,10)||1;
+ // исправлено: раньше «||1» превращало «Зачарование: 0» в @1 при добавлении на склад
+ var ench=it.cat==='artefact'?0:(parseInt($('#ench').value,10)||0);
  var qty=Math.max(1,parseInt($('#qty').value,10)||1);
  var base=it.id;
  var id=buildEnchId(base,ench);
@@ -1345,7 +1353,8 @@ function renderCraft(){
  var unit=qty?total/qty:0;
  var costU=unit+feeU;
  var canCraft=totalShort===0;
- html='<div class="crstitle"><img id="crsIcon" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="">'+prodName+' × '+fmtNum(qty)+(allPriced?'':' (не все цены известны)')+'</div>';
+ // исправлено: html объявлен через var — раньше в строгом режиме вкладка «Крафт» падала с ReferenceError
+ var html='<div class="crstitle"><img id="crsIcon" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="">'+prodName+' × '+fmtNum(qty)+(allPriced?'':' (не все цены известны)')+'</div>';
  html+='<div class="crsrow">Себестоимость 1 шт (ресурсы): <b>'+fmtNum(unit)+'</b></div>';
  if(feeU>0)html+='<div class="crsrow">Плата за крафт на 1 шт: <b>'+fmtNum(feeU)+'</b></div>';
  html+='<div class="crsrow">Полная себестоимость 1 шт: <b>'+fmtNum(costU)+'</b></div>';
@@ -1667,75 +1676,6 @@ function initCraftUI(){
  });
 }
 
-function renderInv(){
- var body=$('#invBody'),foot=$('#invFoot'),head=$('#invHead');
- body.innerHTML='';foot.innerHTML='';
- var rows=inv.filter(function(x){return state.filter==='all'||x.cat===state.filter;});
- head.innerHTML='<tr><th>Предмет</th><th>Тир</th><th>Цены</th><th>Кол-во</th><th>Моя цена</th><th></th></tr>';
- $('#invTable').style.display=rows.length?'table':'none';
- $('#invEmpty').style.display=rows.length?'none':'block';
- if(!rows.length)return;
- var total=0,anyPrice=false;
- for(var i=0;i<rows.length;i++){(function(x){
-  var tr=document.createElement('tr');
-  var td1=document.createElement('td');
-  var img=document.createElement('img');img.referrerPolicy='no-referrer';img.loading='lazy';
-  applyIcon(img,enchCandidates(x.base||stripEnch(x.id),x.ench),64);
-  td1.appendChild(img);
-  var nm=document.createElement('span');nm.textContent=x.name;td1.appendChild(nm);
-  if(x.ench>0){var b=document.createElement('span');b.className='enchbadge e'+x.ench;b.textContent='@'+x.ench;td1.appendChild(b);}
-  tr.appendChild(td1);
-  var td2=document.createElement('td');td2.textContent=x.tier||'';tr.appendChild(td2);
-  var tdp=document.createElement('td');
-  var bs=document.createElement('button');bs.className='pbtn2';bs.textContent='Продажа';
-  bs.onmouseenter=function(e){showTip(x.id,'sell',e.clientX,e.clientY);};
-  bs.onmouseleave=hideTip;
-  bs.onclick=function(e){e.stopPropagation();showTip(x.id,'sell',e.clientX,e.clientY);};
-  var bb=document.createElement('button');bb.className='pbtn2';bb.textContent='Покупка';
-  bb.onmouseenter=function(e){showTip(x.id,'buy',e.clientX,e.clientY);};
-  bb.onmouseleave=hideTip;
-  bb.onclick=function(e){e.stopPropagation();showTip(x.id,'buy',e.clientX,e.clientY);};
-  tdp.appendChild(bs);tdp.appendChild(bb);
-  tr.appendChild(tdp);
-  var td3=document.createElement('td');
-  var qi=document.createElement('input');qi.type='number';qi.min='1';qi.value=x.qty;qi.className='qtyin';
-  qi.onchange=function(){var v=Math.max(1,parseInt(qi.value,10)||1);x.qty=v;qi.value=v;saveInv();renderInv();renderCraft();renderCalcs();};
-  td3.appendChild(qi);
-  tr.appendChild(td3);
-  var td4=document.createElement('td');
-  var mi=document.createElement('input');mi.type='number';mi.min='0';mi.step='0.01';mi.className='myprice';mi.placeholder='—';
-  if(x.myPrice!=null)mi.value=x.myPrice;
-  mi.onchange=function(){
-   var v=parseFloat(mi.value);
-   x.myPrice=(isNaN(v)||v<0)?null:v;
-   if(x.myPrice==null)mi.value='';
-   saveInv();renderInv();renderCraft();renderCalcs();
-  };
-  td4.appendChild(mi);
-  if(x.myPrice!=null){
-   var tot=x.qty*x.myPrice;
-   total+=tot;anyPrice=true;
-   var mt=document.createElement('div');mt.className='mytotal';mt.textContent='Итог: '+fmtNum(tot);
-   td4.appendChild(mt);
-  }
-  tr.appendChild(td4);
-  var td5=document.createElement('td');
-  var dl=document.createElement('button');dl.className='del';dl.textContent='✕';dl.title='Удалить';
-  dl.onclick=function(){inv=inv.filter(function(y){return y!==x;});saveInv();renderInv();renderCraft();renderCalcs();};
-  td5.appendChild(dl);
-  tr.appendChild(td5);
-  body.appendChild(tr);
- })(rows[i]);}
- if(anyPrice){
-  var fr=document.createElement('tr');fr.className='footrow';
-  var c1=document.createElement('td');c1.setAttribute('colspan',4);c1.textContent='Итого по складу:';
-  fr.appendChild(c1);
-  var c2=document.createElement('td');c2.textContent=fmtNum(total);fr.appendChild(c2);
-  var c3=document.createElement('td');fr.appendChild(c3);
-  foot.appendChild(fr);
- }
-}
-
 $('#search').addEventListener('input',function(){renderSug();});
 $('#search').addEventListener('focus',function(){if($('#search').value)renderSug();});
 $('#search').addEventListener('keydown',function(e){
@@ -1842,4 +1782,3 @@ setInterval(function(){if(state.catalog==='offline')loadCatalog();},90000);
 </script>
 </body>
 </html>
- 
